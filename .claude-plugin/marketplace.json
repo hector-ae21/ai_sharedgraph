@@ -1,0 +1,15 @@
+{
+  "name": "sharedgraph",
+  "description": "Code graphs shared through Git",
+  "owner": {
+    "name": "Hector Arrechea",
+    "url": "https://github.com/hector-ae21"
+  },
+  "plugins": [
+    {
+      "name": "sharedgraph",
+      "source": "./",
+      "description": "Query the shared code graph of your project"
+    }
+  ]
+}
