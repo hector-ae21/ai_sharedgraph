@@ -29,4 +29,9 @@ These are the promises that matter most. A way to break one is a vulnerability:
 - A graph fetched from a store cannot write outside its own folder, and its text cannot change
   what the terminal shows.
 
-Git, the engine that builds the graphs, and who can write to your store are out of scope.
+Malicious content in a store is in scope: a graph or a store file that runs a program, writes
+outside its folder, exhausts the computer or passes text of its own for output of Sharedgraph is
+a vulnerability. So is a project folder that makes Sharedgraph run a program of its own.
+
+Vulnerabilities in Git and in the engine that builds the graphs are out of scope, as is deciding
+who can write to your store.

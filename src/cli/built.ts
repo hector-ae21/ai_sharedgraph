@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { workDir } from '../core/paths.js';
+import { PRIVATE_FOLDER, workDir } from '../core/paths.js';
 import type { GraphBundle, ProjectId } from '../types/index.js';
 
 const POINTER = 'built.json';
@@ -12,7 +12,7 @@ const POINTER = 'built.json';
  * @param bundle - The bundle that was built.
  */
 export async function rememberBuild(id: ProjectId, bundle: GraphBundle): Promise<void> {
-  await mkdir(workDir(id), { recursive: true });
+  await mkdir(workDir(id), PRIVATE_FOLDER);
   await writeFile(join(workDir(id), POINTER), JSON.stringify({ dir: bundle.dir }));
 }
 

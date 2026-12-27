@@ -47,10 +47,7 @@ test('credentials never reach the identity or the message', () => {
 
 test('names that Windows refuses are escaped in the key', () => {
   assert.equal(parseRemote('https://h.example/con/nul.txt').key, 'h.example/~63on/~6eul.txt');
-  assert.equal(
-    parseRemote('https://h.example/a./b c'.replace(' ', '%20')).key,
-    'h.example/a~2e/b~2520c',
-  );
+  assert.equal(parseRemote('https://h.example/a./b%20c').key, 'h.example/a~2e/b~2520c');
 });
 
 test('hostile and local remotes are refused', () => {

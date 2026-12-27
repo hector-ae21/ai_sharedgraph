@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { mkdir, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { home } from '../core/paths.js';
+import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { currentProject } from '../core/project.js';
 import { knownRoots, rememberRoot } from '../core/roots.js';
 import { localGraph } from '../sync/local.js';
@@ -89,11 +89,22 @@ async function dueBelow(folder: string): Promise<boolean> {
   const key = process.platform === 'win32' ? path.toLowerCase() : path;
   const marks = join(home(), 'refreshed');
   const mark = join(marks, createHash('sha256').update(key).digest('hex').slice(0, 16));
-  const last = await stat(mark).catch(() => null);
-  if (last && Date.now() - last.mtimeMs < STALE_BELOW_MS) return false;
-  await mkdir(marks, { recursive: true });
-  await writeFile(mark, '');
-  return true;
+  await mkdir(marks, PRIVATE_FOLDER);
+  try {
+    await writeFile(mark, '', { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+  const handle = await open(mark, 'r+');
+  try {
+    if (Date.now() - (await handle.stat()).mtimeMs < STALE_BELOW_MS) return false;
+    const now = new Date();
+    await handle.utimes(now, now);
+    return true;
+  } finally {
+    await handle.close();
+  }
 }
 
 function belowText(count: number): string {

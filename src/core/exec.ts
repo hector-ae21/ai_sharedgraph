@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process';
+import { isAbsolute } from 'node:path';
 import type { RunOptions, RunResult } from '../types/index.js';
 import { SharedgraphError } from './errors.js';
+import { findExecutable } from './executable.js';
+import type { Executable } from './executable.js';
 import { clean, redact } from './text.js';
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -13,10 +16,38 @@ const INHERITED_GIT = [
   'GIT_NAMESPACE',
 ];
 
+const found = new Map<string, Executable | null>();
+
+/**
+ * Keeps Windows from looking for programs in the current folder, for this
+ * process and those it starts.
+ */
+export function ignoreCurrentFolderPrograms(): void {
+  if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
+}
+
+/**
+ * How to start a program: an absolute path as it is, a bare name as found once
+ * on `PATH`, so that a file of the working folder is never taken for it.
+ */
+function resolveProgram(command: string): Executable {
+  if (isAbsolute(command)) return { command, prefix: [] };
+  if (!/[\\/]/.test(command)) {
+    const key = `${command}\0${process.env.PATH ?? process.env.Path ?? ''}`;
+    let program = found.get(key);
+    if (program === undefined) {
+      program = findExecutable(command);
+      found.set(key, program);
+    }
+    if (program) return program;
+  }
+  throw Object.assign(new Error(`spawn ${command} ENOENT`), { code: 'ENOENT' });
+}
+
 /**
  * Runs a program without a shell.
  *
- * @param command - The executable, by name or path.
+ * @param command - The executable, by name or absolute path.
  * @param args - Its arguments, passed as they are.
  * @param options - Working directory, input, added variables and limits.
  * @returns The exit code and both outputs. A process ended by a signal has code `1`.
@@ -31,7 +62,7 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
  * after this process ends, with no input or output. A program that cannot be
  * started is ignored.
  *
- * @param command - The executable, by name or path.
+ * @param command - The executable, by name or absolute path.
  * @param args - Its arguments, passed as they are.
  * @param options - Working directory and variables, as for {@link run}.
  */
@@ -41,7 +72,8 @@ export function runDetached(
   options: Pick<RunOptions, 'cwd' | 'env'> = {},
 ): void {
   try {
-    const child = spawn(command, args, {
+    const program = resolveProgram(command);
+    const child = spawn(program.command, [...program.prefix, ...args], {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       shell: false,
@@ -75,7 +107,8 @@ export function runGit(args: string[], options: RunOptions = {}): Promise<RunRes
     LC_ALL: 'C',
     ...options.env,
   });
-  return start('git', ['-c', 'core.fsmonitor=false', ...args], options, env);
+  const safe = ['-c', 'core.fsmonitor=false', '-c', 'safe.bareRepository=explicit'];
+  return start('git', [...safe, ...args], options, env);
 }
 
 /**
@@ -107,6 +140,33 @@ export async function git(args: string[], options: RunOptions = {}): Promise<str
   return result.stdout.toString('utf8').trim();
 }
 
+/**
+ * Variables that turn off every clean, smudge and process filter a checkout
+ * configures, so that reading or exporting its files runs no program.
+ *
+ * @param root - Root of the working tree.
+ * @returns Variables for {@link runGit}, added after any already in the environment.
+ */
+export async function withoutFilters(root: string): Promise<Record<string, string>> {
+  const listed = await runGit(['config', '-z', '--name-only', '--get-regexp', '^filter\\.'], {
+    cwd: root,
+  });
+  const keys = listed.code === 0 ? listed.stdout.toString('utf8').split('\0').filter(Boolean) : [];
+  const names = new Set(keys.map((key) => key.slice('filter.'.length, key.lastIndexOf('.'))));
+  const settings = [...names].flatMap((name) =>
+    ['clean', 'smudge', 'process', 'required'].map(
+      (key) => [`filter.${name}.${key}`, key === 'required' ? 'false' : ''] as const,
+    ),
+  );
+  const first = Number(process.env.GIT_CONFIG_COUNT ?? 0);
+  const env: Record<string, string> = { GIT_CONFIG_COUNT: String(first + settings.length) };
+  settings.forEach(([key, value], index) => {
+    env[`GIT_CONFIG_KEY_${first + index}`] = key;
+    env[`GIT_CONFIG_VALUE_${first + index}`] = value;
+  });
+  return env;
+}
+
 function readable(text: string): string {
   return redact(clean(text.trim())).slice(0, 2000);
 }
@@ -119,7 +179,8 @@ function start(
 ): Promise<RunResult> {
   const limit = options.maxBytes ?? MAX_BYTES;
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const program = resolveProgram(command);
+    const child = spawn(program.command, [...program.prefix, ...args], {
       cwd: options.cwd,
       env,
       shell: false,

@@ -1,6 +1,6 @@
-import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { runGit } from '../core/exec.js';
+import { runGit, withoutFilters } from '../core/exec.js';
+import { readBounded } from '../core/files.js';
 import { SOURCE_PATHSPECS, languageOf, maskSource, testRanges } from './source.js';
 import type { Language } from './types.js';
 
@@ -52,7 +52,22 @@ export class Repository {
     const [tracked, untracked, diff] = await Promise.all([
       paths(root, ['ls-files', '-z', '--cached']),
       paths(root, ['ls-files', '-z', '--others', '--exclude-standard']),
-      paths(root, ['diff', '--name-only', '--no-renames', '-z', known ? commit : 'HEAD', '--']),
+      withoutFilters(root).then((env) =>
+        paths(
+          root,
+          [
+            'diff',
+            '--name-only',
+            '--no-renames',
+            '--no-ext-diff',
+            '--no-textconv',
+            '-z',
+            known ? commit : 'HEAD',
+            '--',
+          ],
+          env,
+        ),
+      ),
     ]);
     let behind: number | null = null;
     if (known) {
@@ -113,9 +128,9 @@ export class Repository {
     if (!language || !this.listed.has(file)) return null;
     const path = join(this.root, file);
     try {
-      const stat = await lstat(path);
-      if (!stat.isFile() || stat.size > MAX_FILE) return null;
-      const text = await readFile(path, 'utf8');
+      const content = await readBounded(path, MAX_FILE, { followLinks: false });
+      if (!content) return null;
+      const text = content.toString('utf8');
       const lines = maskSource(text, language);
       return { language, text, lines, tests: language === 'rs' ? testRanges(text, lines) : [] };
     } catch {
@@ -124,8 +139,12 @@ export class Repository {
   }
 }
 
-async function paths(root: string, args: string[]): Promise<string[]> {
-  const result = await runGit(args, { cwd: root });
+async function paths(
+  root: string,
+  args: string[],
+  env?: Record<string, string>,
+): Promise<string[]> {
+  const result = await runGit(args, { cwd: root, ...(env ? { env } : {}) });
   return result.code === 0 ? split(result.stdout) : [];
 }
 

@@ -23,7 +23,22 @@ export function clean(value: string): string {
  * @returns The text without credentials.
  */
 export function redact(value: string): string {
-  return value
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s'"]*@/gi, '$1')
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/[^\s'"?#]*)[?#][^\s'"]*/gi, '$1');
+  return value.replace(/(?<=[a-z0-9+.-]:\/\/)[^/\s'"]*@/gi, '').replace(/[^\s'"]+/g, withoutQuery);
+}
+
+function withoutQuery(word: string): string {
+  const url = word.search(/[a-z0-9+.-]:\/\//i);
+  if (url < 0) return word;
+  const mark = word.slice(url).search(/[?#]/);
+  return mark < 0 ? word : word.slice(0, url + mark);
+}
+
+/**
+ * Makes a text stand for itself inside a regular expression.
+ *
+ * @param value - The text.
+ * @returns It with every metacharacter escaped.
+ */
+export function escapePattern(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

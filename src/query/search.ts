@@ -17,6 +17,7 @@ import type { Definition, GraphState, Location, SymbolRef } from './types.js';
 
 const TIME_BUDGET_MS = 8_000;
 const MAX_FILES = 1_500;
+const CONTEXT = 500;
 const CALL_RELATIONS = new Set(['calls', 'indirect_call']);
 const PARENT_RELATIONS = new Set(['inherits', 'extends', 'implements']);
 const IDENTIFIER = /(?<![\w$])[A-Za-z_$][\w$]*/g;
@@ -177,6 +178,7 @@ export class Search {
       const to = this.byKey.get(this.aliases.get(edge.target) ?? edge.target);
       if (!to || this.changedSource(edge)) continue;
       const file = String(edge.source_file ?? from.file).replace(/\\/g, '/');
+      if (!this.repository.has(file)) continue;
       keep(links, { from, to, at: { file, line: lineOf(edge) || from.line }, source: 'graph' });
     }
     const source = await this.repository.read(from.file);
@@ -345,7 +347,7 @@ export class Search {
       if (!wanted(written) && !(original && wanted(original))) continue;
       const column = match.index;
       const open = callOpening(line, column + written.length);
-      const construct = /(?<![\w$])new\s+(?:[\w\\]*\\)?$/.test(line.slice(0, column));
+      const construct = /(?<![\w$])new\s+(?:[\w\\]*\\)?$/.test(before(line, column));
       if (open < 0 && !construct) continue;
       if (open >= 0 && isDeclaration(source.lines, row, column, open, source.language)) continue;
       const receiver: Receiver = construct
@@ -411,7 +413,7 @@ export function callOpening(line: string, end: number): number {
   if (line.startsWith('::<', i)) i += 2;
   if (line[i] === '<') {
     let depth = 0;
-    for (; i < line.length; i++) {
+    for (; i < line.length && i < end + CONTEXT; i++) {
       if ((line[i] === '=' || line[i] === '-') && line[i + 1] === '>') i++;
       else if (line[i] === '<') depth++;
       else if (line[i] === '>' && --depth === 0) break;
@@ -426,15 +428,17 @@ export function callOpening(line: string, end: number): number {
 }
 
 function receiverOf(source: SourceFile, row: number, column: number, types: TypeIndex): Receiver {
-  let before = (source.lines[row] as string).slice(0, column);
-  const operator = /(\?->|->|\?\.|::|(?<!\.\.)\.)\s*$/.exec(before);
+  const written = before(source.lines[row] as string, column);
+  const operator = /(\?->|->|\?\.|::|(?<!\.\.)\.)\s*$/.exec(written);
   if (!operator) return { kind: 'bare' };
-  before = before.slice(0, operator.index).trimEnd();
-  for (let above = row - 1; !before && above >= 0 && above > row - 10; above--) {
-    before = (source.lines[above] as string).trimEnd();
+  let holder = written.slice(0, operator.index).trimEnd();
+  for (let above = row - 1; !holder && above >= 0 && above > row - 10; above--) {
+    const line = (source.lines[above] as string).trimEnd();
+    holder = before(line, line.length);
   }
-  before = before.replace(/(::)?<[^()]*>$/, '').replace(/[!?]+$/, '');
-  const word = /\$?[A-Za-z_][\w$]*$/.exec(before)?.[0];
+  holder = withoutGenerics(holder).replace(/(?<![!?])[!?]+$/, '');
+  const run = /(?<![\w$])[\w$]+$/.exec(holder)?.[0] ?? '';
+  const word = /\$?[A-Za-z_][\w$]*$/.exec(run)?.[0];
   if (!word) return { kind: 'unknown' };
   if (/^(this|self|\$this|static|Self)$/.test(word)) return { kind: 'self' };
   if (word === 'parent' || word === 'super') return { kind: 'parent' };
@@ -442,6 +446,20 @@ function receiverOf(source: SourceFile, row: number, column: number, types: Type
   const isType =
     operator[1] === '::' || (operator[1] === '.' && (types.has(name) || /^[A-Z][a-z]/.test(name)));
   return { kind: isType ? 'type' : 'value', name };
+}
+
+/** The end of the text before a column, which is all a call depends on. */
+function before(line: string, column: number): string {
+  return line.slice(Math.max(0, column - CONTEXT), column);
+}
+
+/** A text without the generic arguments it ends in. */
+function withoutGenerics(text: string): string {
+  if (!text.endsWith('>')) return text;
+  const from = Math.max(text.lastIndexOf('('), text.lastIndexOf(')')) + 1;
+  const open = text.indexOf('<', from);
+  if (open < 0) return text;
+  return text.slice(0, text.startsWith('::', open - 2) ? open - 2 : open);
 }
 
 function inRanges(source: SourceFile, line: number): boolean {

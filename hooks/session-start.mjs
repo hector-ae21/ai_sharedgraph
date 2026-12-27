@@ -53,12 +53,14 @@ function suggestInstall() {
   const marker = join(home, 'plugin-notice');
   const today = new Date().toISOString().slice(0, 10);
   if (isFile(marker) && readFileSync(marker, 'utf8') === today) return;
-  mkdirSync(home, { recursive: true });
+  mkdirSync(home, { recursive: true, mode: 0o700 });
   writeFileSync(marker, today);
   process.stdout.write(
     'The sharedgraph plugin needs the sharedgraph command: npm install -g sharedgraph\n',
   );
 }
+
+if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 try {
   const cwd = folder();

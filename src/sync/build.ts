@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SharedgraphError } from '../core/errors.js';
-import { git, runGit } from '../core/exec.js';
+import { isBranchName } from '../core/config.js';
+import { git, runGit, withoutFilters } from '../core/exec.js';
 import { withLock } from '../core/locks.js';
-import { home } from '../core/paths.js';
+import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { getEngine } from '../engines/index.js';
 import { MAX_FILE_BYTES, compress, sha256, verifyBundle } from '../storage/bundle.js';
 import type {
@@ -62,11 +63,12 @@ export async function buildGraph(
     { cwd },
   );
   const named = await runGit(['rev-parse', '--symbolic-full-name', project.ref], { cwd });
-  const branch =
+  const short =
     named.stdout
       .toString('utf8')
       .trim()
       .replace(/^refs\/(?:heads\/|tags\/|remotes\/[^/]+\/)/, '') || project.ref;
+  const branch = isBranchName(short) ? short : commit;
 
   return withLock(
     `build:${project.id.key}`,
@@ -94,7 +96,7 @@ export async function buildGraph(
             `--output=${archive}`,
             commit,
           ],
-          { cwd },
+          { cwd, env: await withoutFilters(cwd) },
         );
         await extractTar(archive, source);
         const built = await chosen.build({
@@ -140,11 +142,11 @@ export async function buildGraph(
 
 /** Makes a run folder that no other build has. */
 async function createRun(base: string): Promise<string> {
-  await mkdir(base, { recursive: true });
+  await mkdir(base, PRIVATE_FOLDER);
   for (let attempt = 1; ; attempt += 1) {
     const root = join(base, randomBytes(4).toString('hex'));
     try {
-      await mkdir(root);
+      await mkdir(root, { mode: 0o700 });
       return root;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || attempt >= 5) throw error;

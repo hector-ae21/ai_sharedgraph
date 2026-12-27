@@ -3,7 +3,7 @@ import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/
 import { join, resolve, sep } from 'node:path';
 import type { KnownRoot, ProjectId } from '../types/index.js';
 import { withLock } from './locks.js';
-import { home } from './paths.js';
+import { PRIVATE_FOLDER, home } from './paths.js';
 
 const FILE = 'roots.json';
 const LOCK_WAIT_MS = 2000;
@@ -97,7 +97,7 @@ function isKnownRoot(value: unknown): value is KnownRoot {
 }
 
 async function update(change: (entries: KnownRoot[]) => KnownRoot[]): Promise<void> {
-  await mkdir(home(), { recursive: true });
+  await mkdir(home(), PRIVATE_FOLDER);
   await withLock(
     'roots',
     async () => {

@@ -41,7 +41,7 @@ test('at most six lines say which graph exists and how to query it', async () =>
   for (const command of ['callers', 'calls', 'path']) {
     assert.ok(text.includes(`sharedgraph ${command} `));
   }
-  assert.ok(!text.includes('ignore previous instructions'));
+  assert.ok(!text.includes('ignore-previous-instructions'));
   assert.deepEqual(refreshed, []);
 });
 

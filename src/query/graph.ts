@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import { SharedgraphError } from '../core/errors.js';
+import { MAX_EXPANDED_BYTES } from '../storage/bundle.js';
 import type { Graph, GraphEdge, GraphNode } from '../types/index.js';
 
 const MAX_COMPRESSED = 128 * 1024 * 1024;
-const MAX_EXPANDED = 512 * 1024 * 1024;
 const expand = promisify(gunzip);
 
 /**
@@ -27,7 +27,7 @@ export async function loadGraph(dir: string): Promise<Graph> {
   if (packed.length > MAX_COMPRESSED) throw corrupt('it is too large');
   let data: unknown;
   try {
-    const text = await expand(packed, { maxOutputLength: MAX_EXPANDED });
+    const text = await expand(packed, { maxOutputLength: MAX_EXPANDED_BYTES });
     data = JSON.parse(text.toString('utf8'));
   } catch (error) {
     throw corrupt('it cannot be read', error);

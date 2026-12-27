@@ -37,13 +37,13 @@ const TEST_PATH =
 const MODIFIERS =
   '(?:(?:export|default|declare|public|private|protected|internal|static|final|abstract|async|override|readonly|open|virtual|pub(?:\\([^)]*\\))?|unsafe|extern|const|get|set)\\s+)*';
 const KEYWORD_DEFINITION = new RegExp(
-  `^\\s*${MODIFIERS}(?:function\\b\\s*\\*?|fn\\s|def\\s|fun\\s|func\\s+(?:\\([^)]*\\)\\s*)?)\\s*&?\\s*([A-Za-z_$][\\w$]*)`,
+  `^\\s*${MODIFIERS}(?:function\\b(?:\\s*\\*)?|(?:fn|def|fun)(?=\\s)|func(?=\\s)(?:\\s*\\([^)]*\\))?)\\s*(?:&\\s*)?([A-Za-z_$][\\w$]*)`,
 );
 const ASSIGNED_FUNCTION =
   /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=\s*(?:async\b\s*)?(?:function\b|\(|<|[A-Za-z_$][\w$]*\s*=>)/;
-const METHOD = new RegExp(`^\\s*${MODIFIERS}\\*?\\s*(#?[A-Za-z_$][\\w$]*)\\s*(?:<[^()]*>)?\\(`);
+const METHOD = new RegExp(`^\\s*${MODIFIERS}(?:\\*\\s*)?(#?[A-Za-z_$][\\w$]*)\\s*(?:<[^()]*>)?\\(`);
 const TYPE_DEFINITION =
-  /(?:^|\s)(class|interface|trait|struct|enum|impl)(?:\s*<[^>]*>)?\s+([A-Za-z_]\w*)(?:\s*<[^>]*>)?(?:\s+for\s+([A-Za-z_]\w*))?/;
+  /(?:^|\s)(class|interface|trait|struct|enum|impl)(?:\s*<[^<>]*>)?\s+([A-Za-z_]\w*)(?:\s*<[^<>]*>)?(?:\s+for\s+([A-Za-z_]\w*))?/;
 const NOT_NAMES = new Set([
   'if',
   'for',
@@ -155,7 +155,7 @@ export function maskSource(text: string, language: Language): string[] {
       continue;
     }
     if (language === 'js' && char === '/' && (last === '' || '(,=:[!&|?{};'.includes(last))) {
-      const regex = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\//.exec(source.slice(i, i + 500));
+      const regex = /^\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//.exec(source.slice(i, i + 500));
       if (regex) {
         blank(i + 1, i + regex[0].length - 1);
         i += regex[0].length;
@@ -243,12 +243,14 @@ export function isDeclaration(
   open: number,
   language: Language,
 ): boolean {
-  const before = (lines[row] as string).slice(0, column);
-  if (/(?:\bfunction\b\s*\*?|\bfn|\bdef|\bfun|\bfunc(?:\s+\([^)]*\))?)\s*&?\s*$/.test(before)) {
+  const before = (lines[row] as string).slice(Math.max(0, column - 500), column);
+  if (
+    /(?:\bfunction\b(?:\s*\*)?|\bfn|\bdef|\bfun|\bfunc(?:\s+\([^()]*\))?)\s*(?:&\s*)?$/.test(before)
+  ) {
     return true;
   }
   if (language !== 'js' && language !== 'other') return false;
-  if (!new RegExp(`^\\s*${MODIFIERS}\\*?\\s*$`).test(before)) return false;
+  if (!new RegExp(`^\\s*${MODIFIERS}(?:\\*\\s*)?$`).test(before)) return false;
   return /^[{:]/.test(afterParentheses(lines, row, open));
 }
 
@@ -318,7 +320,7 @@ export function textDefinitions(lines: string[], language: Language): TextDefini
       owners.push({ name, end: blockEnd(lines, number) });
       if (type[1] !== 'impl') {
         const clause = /\b(?:extends|implements)\b([^{]*)/.exec(line)?.[1] ?? '';
-        const bases = language === 'py' ? (/\(([^)]*)\)/.exec(line)?.[1] ?? '') : clause;
+        const bases = language === 'py' ? (/^[^(]*\(([^)]*)\)/.exec(line)?.[1] ?? '') : clause;
         const parents = bases.match(/[A-Za-z_]\w*/g) ?? [];
         found.push({
           name,
@@ -379,39 +381,41 @@ export function imports(
     const [original, local] = entry
       .trim()
       .replace(/^type\s+/, '')
-      .split(/\s+as\s+|\s*:\s+/);
+      .split(/(?<!\s)\s+as\s+|(?<!\s)\s*:\s+/);
     if (original) found.set(local ?? original, { original, module });
   };
   if (language === 'js') {
     const statement =
-      /\b(?:import|export)\s+(?:type\s+)?([\w$*{][\w$*{},\s]*?)\s+from\s*['"]([^'"\n]+)['"]|\b(?:const|let|var)\s+(\{[^}]*\}|[\w$]+)\s*=\s*require\(\s*['"]([^'"\n]+)['"]/g;
+      /\b(?:import|export)\s+(?:type\s+)?([\w$*{](?:(?!\b(?:import|export)\s)[\w$*{},\s])*?)(?<!\s)\s+from\s*['"]([^'"\n]+)['"]|\b(?:const|let|var)\s+(\{[^{}]*\}|[\w$]+)\s*=\s*require\(\s*['"]([^'"\n]+)['"]/g;
     for (const match of text.matchAll(statement)) {
       const clause = (match[1] ?? match[3]) as string;
       const module = (match[2] ?? match[4]) as string;
-      const named = /\{([^}]*)\}/.exec(clause)?.[1];
+      const named = /^[^{]*\{([^}]*)\}/.exec(clause)?.[1];
       for (const entry of named?.split(',') ?? []) add(entry, module);
-      const rest = clause.replace(/\{[^}]*\}/, '');
+      const rest = clause.replace(/^([^{]*)\{[^}]*\}/, '$1');
       for (const part of rest.split(',')) {
         const local = /^\s*(?:\*\s+as\s+)?([\w$]+)\s*$/.exec(part)?.[1];
         if (local) found.set(local, { original: local, module });
       }
     }
   } else if (language === 'py') {
-    for (const match of text.matchAll(/^\s*from\s+([.\w]+)\s+import\s+\(?([^)#\n]+)/gm)) {
+    for (const match of text.matchAll(/^[^\S\n]*from\s+([.\w]+)\s+import\s+\(?([^)#\n]+)/gm)) {
       for (const entry of (match[2] as string).split(',')) add(entry, match[1] as string);
     }
-    for (const match of text.matchAll(/^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm)) {
+    for (const match of text.matchAll(/^[^\S\n]*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm)) {
       const module = match[1] as string;
       found.set(match[2] ?? module, { original: module, module });
     }
   } else if (language === 'rs') {
-    for (const match of text.matchAll(/\buse\s+((?:\w+::)*)(\{[^}]*\}|\w+(?:\s+as\s+\w+)?)\s*;/g)) {
+    for (const match of text.matchAll(
+      /\buse\s+((?:\w+::)*)(\{[^{}]*\}|\w+(?:\s+as\s+\w+)?)\s*;/g,
+    )) {
       const module = (match[1] as string).replace(/::$/, '');
       for (const entry of (match[2] as string).replace(/[{}]/g, '').split(',')) add(entry, module);
     }
   } else if (language === 'php') {
     for (const match of text.matchAll(
-      /^\s*use\s+(?:function\s+)?\\?([\w\\]+?)(?:\s+as\s+(\w+))?\s*;/gm,
+      /^[^\S\n]*use\s+(?:function\s+)?\\?([\w\\]+?)(?:\s+as\s+(\w+))?\s*;/gm,
     )) {
       const path = (match[1] as string).split('\\');
       const original = path.pop() as string;

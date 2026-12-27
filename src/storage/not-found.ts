@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { home, storeDir } from '../core/paths.js';
+import { PRIVATE_FOLDER, home, storeDir } from '../core/paths.js';
 import { retry } from './bundle.js';
 
 const LONGEST_MS = 24 * 60 * 60 * 1000;
@@ -59,7 +59,7 @@ async function read(): Promise<Record<string, number>> {
 
 async function write(entries: Record<string, number>): Promise<void> {
   const temporary = `${file()}.${randomUUID()}`;
-  await mkdir(join(home(), 'stores'), { recursive: true });
+  await mkdir(join(home(), 'stores'), PRIVATE_FOLDER);
   try {
     await writeFile(temporary, JSON.stringify(entries));
     await retry(() => rename(temporary, file()));

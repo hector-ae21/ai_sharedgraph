@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { findExecutable } from '../../src/agents/executable.js';
+import { findExecutable } from '../../src/core/executable.js';
 import { agents, getAgent } from '../../src/agents/index.js';
 import { fakeCommand, onPath } from './fakes.js';
 
@@ -18,7 +18,7 @@ const file = ${JSON.stringify(state)};
 const state = JSON.parse(fs.readFileSync(file, 'utf8'));
 const args = process.argv.slice(2);
 if (args.includes('--json')) {
-  const entry = args.includes('marketplace') ? { name: 'sharedgraph' } : { id: 'sharedgraph@sharedgraph' };
+  const entry = args.includes('marketplace') ? { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/sharedgraph' } : { id: 'sharedgraph@sharedgraph' };
   console.log(JSON.stringify(state.installed ? [entry] : []));
 } else {
   state.ran.push(args.join(' '));
@@ -54,6 +54,7 @@ test('uninstall removes only what is there', async () => {
   const agent = getAgent('claude-code');
   reset();
   assert.deepEqual(await agent.uninstall({ dryRun: false }), []);
+  await agent.install({ dryRun: false });
   writeFileSync(state, JSON.stringify({ ran: [], installed: true }));
   assert.deepEqual(await agent.install({ dryRun: false }), []);
   assert.equal((await agent.uninstall({ dryRun: false })).length, 2);

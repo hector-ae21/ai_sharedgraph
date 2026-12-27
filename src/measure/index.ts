@@ -1,6 +1,6 @@
 import { appendFile, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { findExecutable } from '../agents/executable.js';
+import { findExecutable } from '../core/executable.js';
 import { SharedgraphError } from '../core/errors.js';
 import { equip } from './equip.js';
 import type { Equipment } from './equip.js';

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { parse, stringify } from 'yaml';
 import type { ModelPolicy, ProjectEntry, StoreConfig, UserConfig } from '../types/index.js';
 import { SharedgraphError } from './errors.js';
-import { home } from './paths.js';
+import { PRIVATE_FOLDER, home } from './paths.js';
 import { clean } from './text.js';
 
 /** Model policies, from the most to the least private. */
@@ -48,7 +48,7 @@ export function urlProblem(url: string): string | null {
     return 'is not a URL';
   }
   const web = /^https?:\/\/[^/?#]*@/i.test(url);
-  const password = /^[a-z][a-z0-9+.-]*:\/\/[^/?#@]*:[^/?#]*@/i.test(url);
+  const password = /^[a-z][a-z0-9+.-]*:\/\/[^/?#@:]*:[^/?#]*@/i.test(url);
   const query = /^[a-z][a-z0-9+.-]*:\/\/[^?#]*[?#]/i.test(url);
   return web || password || query
     ? 'holds credentials or a query; remove them and use a Git credential helper'
@@ -136,7 +136,7 @@ export async function readUserConfig(): Promise<UserConfig> {
 export async function writeUserConfig(config: UserConfig): Promise<void> {
   const path = join(home(), 'config.yml');
   const checked = userConfig(config, path);
-  await mkdir(home(), { recursive: true });
+  await mkdir(home(), PRIVATE_FOLDER);
   const temporary = `${path}.${randomUUID()}`;
   try {
     await writeFile(temporary, stringify(checked, { lineWidth: 0 }), { mode: 0o600 });
@@ -158,21 +158,28 @@ function userConfig(value: unknown, file: string): UserConfig {
   if (root.engines === undefined) return { version: 1, stores };
   const engines: Record<string, string> = {};
   for (const [id, command] of Object.entries(mapping(root.engines, `${file}: engines`, null))) {
-    if (typeof command !== 'string' || command === '') {
-      throw wrong(`${file}: engines.${clean(id)}`, 'must be the path of an executable');
+    if (typeof command !== 'string' || !isAbsolute(command)) {
+      throw wrong(`${file}: engines.${clean(id)}`, 'must be the absolute path of an executable');
     }
     engines[engine(id, file)] = command;
   }
   return { version: 1, stores, engines };
 }
 
+/**
+ * Whether a value can be the name of a branch.
+ *
+ * @param value - The name.
+ * @returns Whether Git would accept it as a branch name.
+ */
+export function isBranchName(value: string): boolean {
+  return /^(?![-/])(?!.*(?:\.\.|@\{|\/\/))[^\u0000-\u0020\u007f~^:?*[\\]+(?<![/.])$/.test(value);
+}
+
 function entry(value: unknown, at: string): ProjectEntry {
   const source = mapping(value, at, ['url', 'branch', 'engine', 'model', 'exclude']);
   const branch = source.branch;
-  if (
-    typeof branch !== 'string' ||
-    !/^(?![-/])(?!.*(?:\.\.|@\{|\/\/))[^\u0000-\u0020\u007f~^:?*[\\]+(?<![/.])$/.test(branch)
-  ) {
+  if (typeof branch !== 'string' || !isBranchName(branch)) {
     throw wrong(at, 'branch must be a branch name');
   }
   const result: ProjectEntry = { url: address(source.url, `${at}.url`), branch };

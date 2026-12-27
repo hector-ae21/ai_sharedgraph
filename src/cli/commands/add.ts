@@ -1,6 +1,9 @@
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { isProjectName, MODEL_POLICIES, urlProblem } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
+import { home, PRIVATE_FOLDER } from '../../core/paths.js';
 import { parseRemote, withoutCredentials } from '../../core/project.js';
 import type { Command, ProjectEntry, StoreConfig } from '../../types/index.js';
 import { usage } from '../args.js';
@@ -9,8 +12,13 @@ import { requireStore } from '../shared.js';
 async function defaultBranch(url: string): Promise<string> {
   const hint = 'Name the branch with --branch.';
   let output: string;
+  await mkdir(home(), PRIVATE_FOLDER);
   try {
-    output = await git(['ls-remote', '--symref', '--', url, 'HEAD'], { timeoutMs: 30_000 });
+    output = await git(['ls-remote', '--symref', '--', url, 'HEAD'], {
+      cwd: home(),
+      env: { GIT_CEILING_DIRECTORIES: dirname(home()) },
+      timeoutMs: 30_000,
+    });
   } catch (error) {
     throw new SharedgraphError('git.failed', (error as Error).message, { hint, cause: error });
   }

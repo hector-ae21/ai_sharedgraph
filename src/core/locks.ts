@@ -4,7 +4,7 @@ import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SharedgraphError } from './errors.js';
-import { lockFile } from './paths.js';
+import { PRIVATE_FOLDER, lockFile } from './paths.js';
 import { clean } from './text.js';
 
 const WAIT_MS = 10_000;
@@ -28,7 +28,7 @@ export async function withLock<T>(
   options: { waitMs?: number } = {},
 ): Promise<T> {
   const path = lockFile(name);
-  await mkdir(dirname(path), { recursive: true });
+  await mkdir(dirname(path), PRIVATE_FOLDER);
   const owner = JSON.stringify({ pid: process.pid, host: hostname(), token: randomUUID() });
   const deadline = Date.now() + (options.waitMs ?? WAIT_MS);
   while (!(await create(path, owner))) {

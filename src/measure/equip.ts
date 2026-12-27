@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { findExecutable } from '../agents/executable.js';
+import { findExecutable } from '../core/executable.js';
 import { sessionStart, sessionText } from '../agents/session.js';
 import { SharedgraphError } from '../core/errors.js';
 import { safeSegment } from '../core/paths.js';

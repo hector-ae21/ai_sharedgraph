@@ -1,5 +1,8 @@
 import type { CallAnswer, GraphState, PathAnswer, SymbolRef } from './types.js';
 
+const USUAL_PATH = /^[\p{L}\p{M}\p{N}_.@+\-/\\()[\]{}$~#=,!%&^]+$/u;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{C}\p{Zl}\p{Zp}]/u;
+
 /**
  * An answer as short text, one line for each result.
  *
@@ -8,6 +11,18 @@ import type { CallAnswer, GraphState, PathAnswer, SymbolRef } from './types.js';
  */
 export function printAnswer(answer: CallAnswer | PathAnswer): string {
   return (answer.kind === 'path' ? printPath(answer) : printCalls(answer)).join('\n');
+}
+
+/**
+ * A path as it is when it only holds the characters paths usually have, and
+ * quoted and escaped otherwise, so that it cannot read as part of the answer.
+ */
+function shown(file: string): string {
+  if (USUAL_PATH.test(file) && !INVISIBLE.test(file)) return file;
+  return JSON.stringify(file).replace(
+    new RegExp(INVISIBLE, 'gu'),
+    (char) => `\\u{${(char.codePointAt(0) as number).toString(16)}}`,
+  );
 }
 
 function printCalls(answer: CallAnswer): string[] {
@@ -19,19 +34,19 @@ function printCalls(answer: CallAnswer): string[] {
   }
   const lines = [`${kind} of ${query} (${state(answer.graph)})`];
   targets.forEach((target, index) => {
-    if (targets.length > 1) lines.push(`# ${label(target)} ${target.file}:${target.line}`);
+    if (targets.length > 1) lines.push(`# ${label(target)} ${shown(target.file)}:${target.line}`);
     for (const result of results.filter((item) => item.target === index)) {
       const place =
         kind === 'callers'
-          ? `${result.at.file}:${result.at.line}`
-          : `${result.file}:${result.line} (called at ${result.at.file}:${result.at.line})`;
+          ? `${shown(result.at.file)}:${result.at.line}`
+          : `${shown(result.file)}:${result.line} (called at ${shown(result.at.file)}:${result.at.line})`;
       const depth = result.depth > 1 || result.via ? `${result.depth} ` : '';
       const via = result.via ? ` via ${result.via}` : '';
       lines.push(`${depth}${label(result)} ${place}${via}`);
     }
   });
   for (const call of unresolved) {
-    lines.push(`unresolved: ${call.callee} in ${call.name} ${call.file}:${call.line}`);
+    lines.push(`unresolved: ${call.callee} in ${call.name} ${shown(call.file)}:${call.line}`);
   }
   if (omitted.targets) lines.push(`${omitted.targets} more definitions left out; use name@file.`);
   if (omitted.results) lines.push(`${omitted.results} more results left out; raise --limit.`);
@@ -57,8 +72,8 @@ function printPath(answer: PathAnswer): string[] {
   return [
     `path from ${answer.from} to ${answer.to} (${state(answer.graph)})`,
     ...answer.steps.map((step, index) => {
-      const called = step.at ? ` (called at ${step.at.file}:${step.at.line})` : '';
-      return `${index ? '-> ' : ''}${label(step)} ${step.file}:${step.line}${called}`;
+      const called = step.at ? ` (called at ${shown(step.at.file)}:${step.at.line})` : '';
+      return `${index ? '-> ' : ''}${label(step)} ${shown(step.file)}:${step.line}${called}`;
     }),
   ];
 }

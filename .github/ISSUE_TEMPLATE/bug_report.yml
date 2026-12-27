@@ -32,7 +32,7 @@ body:
     id: version
     attributes:
       label: Sharedgraph version and operating system
-      placeholder: "sharedgraph --version"
+      placeholder: 'sharedgraph --version'
     validations:
       required: true
 

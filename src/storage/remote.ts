@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { SharedgraphError } from '../core/errors.js';
 import { git, runGit } from '../core/exec.js';
 import { withLock } from '../core/locks.js';
-import { storeDir } from '../core/paths.js';
+import { PRIVATE_FOLDER, storeDir } from '../core/paths.js';
 import { heldBranches } from '../core/snapshot.js';
 import { clean, redact } from '../core/text.js';
 import type { RunOptions, RunResult } from '../types/index.js';
@@ -42,7 +42,7 @@ export class Remote {
     const remote = new Remote(target, dir);
     await remote.locked(async () => {
       if (await exists(join(dir, 'HEAD'))) return;
-      await mkdir(dirname(dir), { recursive: true });
+      await mkdir(dirname(dir), PRIVATE_FOLDER);
       await git(['init', '--bare', '--quiet', dir]);
     });
     return remote;
@@ -99,6 +99,7 @@ export class Remote {
             '-c',
             'gc.autoDetach=false',
             'fetch',
+            '--depth=1',
             '--quiet',
             '--no-tags',
             '--no-write-fetch-head',
@@ -339,7 +340,7 @@ export function classify(result: RunResult): SharedgraphError {
     return new SharedgraphError('store.offline', `The store cannot be reached: ${detail}`);
   }
   if (
-    /repository .*not found|does not appear to be a git repository|project you were looking for|returned error: 404/i.test(
+    /repository .{0,2000}?not found|does not appear to be a git repository|project you were looking for|returned error: 404/i.test(
       text,
     )
   ) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { parse } from 'yaml';
 import {
   formatStoreConfig,
   parseStoreConfig,
@@ -70,7 +71,8 @@ test('the user configuration is empty, then written and read back', async () => 
     engines: { graphify: '/opt/graphify' },
   };
   await writeUserConfig(config);
-  assert.match(readFileSync(join(home(), 'config.yml'), 'utf8'), /github\.com\/acme/);
+  const written = parse(readFileSync(join(home(), 'config.yml'), 'utf8')) as { stores: object };
+  assert.deepEqual(Object.keys(written.stores), ['github.com/acme']);
   assert.deepEqual(await readUserConfig(), {
     ...config,
     stores: { 'github.com/acme': '/srv/store.git' },

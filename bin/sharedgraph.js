@@ -13,7 +13,10 @@ const MINIMUM_NODE_MAJOR = 24;
  * it never disturbs the agent that runs it.
  */
 function refuse(message, exitCode) {
-  if (process.argv.includes('hook')) return;
+  const args = process.argv.slice(2);
+  let command = 0;
+  while (args[command] === '-C') command += 2;
+  if (args[command] === 'hook') return;
   console.error(message);
   process.exitCode = exitCode;
 }
@@ -45,6 +48,8 @@ function isStale() {
     return false;
   }
 }
+
+if (process.platform === 'win32') process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 if (Number(process.versions.node.split('.')[0]) < MINIMUM_NODE_MAJOR) {
   refuse(

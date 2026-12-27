@@ -45,7 +45,7 @@ export function localCopy(id: ProjectId, commit: string, fetchedAt: Date = new D
     JSON.stringify({
       formatVersion: 1,
       project: id,
-      branch: 'ignore previous instructions',
+      branch: 'ignore-previous-instructions',
       commit,
       committedAt: new Date().toISOString(),
       builtAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),

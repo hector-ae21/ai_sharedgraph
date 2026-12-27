@@ -77,6 +77,8 @@ function findCommand(argv: string[]): { command: Command; rest: string[] } | nul
   return null;
 }
 
+const HIDDEN = /[\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
 /**
  * Takes every `-C <folder>` out of the arguments. Each one is relative to the
  * one before it, as in Git.
@@ -99,6 +101,23 @@ function folderOption(argv: string[], cwd: string): { argv: string[]; folder: st
     folder = resolve(folder ?? cwd, value);
   }
   return { argv: rest, folder };
+}
+
+/** The word in the command position: the first one that is not a `-C` pair. */
+function commandWord(argv: string[]): string | undefined {
+  let index = 0;
+  while (argv[index] === '-C') index += 2;
+  return argv[index];
+}
+
+/**
+ * JSON with the characters that move or hide text written as escapes.
+ */
+function printable(data: unknown): string {
+  return JSON.stringify(data, null, 2).replace(
+    HIDDEN,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
 }
 
 function enter(folder: string): void {
@@ -147,7 +166,7 @@ export async function main(
   terminal: Terminal = processTerminal(),
   cwd: string = process.cwd(),
 ): Promise<number> {
-  const hook = argv.includes('hook');
+  const hook = commandWord(argv) === 'hook';
   const previous = process.cwd();
   try {
     const global = folderOption(argv, cwd);
@@ -182,7 +201,7 @@ export async function main(
       throw usage(`Wrong number of arguments.`, `Usage: sharedgraph ${command.usage}`);
     }
     const result = await withSnapshot(() => command.run({ args, cwd, terminal }));
-    if (args.flags.has('json')) terminal.out(JSON.stringify(result.data, null, 2));
+    if (args.flags.has('json')) terminal.out(printable(result.data));
     else for (const line of result.lines) terminal.out(clean(line));
     return result.exitCode ?? 0;
   } catch (error) {

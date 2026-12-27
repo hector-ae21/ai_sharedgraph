@@ -19,11 +19,14 @@ export function safeSegment(value: string): string {
     [...Buffer.from(text, 'utf8')].map((byte) => `~${byte.toString(16).padStart(2, '0')}`).join('');
   let segment = value.toLowerCase().replace(/[^a-z0-9._-]+/g, escape);
   if (RESERVED.test(segment)) segment = escape(segment.charAt(0)) + segment.slice(1);
-  segment = segment.replace(/\.+$/, escape);
+  segment = segment.replace(/(?<!\.)\.+$/, escape);
   if (segment.length <= MAX_SEGMENT) return segment;
   const digest = createHash('sha256').update(value.toLowerCase()).digest('hex').slice(0, 16);
   return `${segment.slice(0, MAX_SEGMENT - digest.length - 1)}~${digest}`;
 }
+
+/** How folders of Sharedgraph are made: with their parents, for their user only. */
+export const PRIVATE_FOLDER = { recursive: true, mode: 0o700 } as const;
 
 /**
  * The folder of Sharedgraph on this computer: `SHAREDGRAPH_HOME`, or
@@ -55,7 +58,7 @@ export function graphDir(id: ProjectId): string {
 export function storeDir(url: string): string {
   const bare = url
     .replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1')
-    .replace(/[\\/]+$/, '')
+    .replace(/(?<![\\/])[\\/]+$/, '')
     .replace(/\.git$/i, '');
   const digest = createHash('sha256').update(bare).digest('hex').slice(0, 16);
   const last = safeSegment(bare.split(/[\\/:]/).pop() ?? '').slice(0, 40);

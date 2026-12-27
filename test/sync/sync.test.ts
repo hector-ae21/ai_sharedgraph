@@ -162,9 +162,10 @@ test('two publishers at once leave the newer graph', async () => {
 
 test('a publication over an unexpected revision is a conflict', async () => {
   const store = await openGitStore(await newStore());
-  const bundle = await build(project());
-  await store.publish('app', bundle, null);
-  await assert.rejects(store.publish('app', bundle, null), { code: 'store.conflict' });
+  const root = project();
+  await store.publish('app', await build(root), null);
+  gitIn(root, 'commit', '--quiet', '--allow-empty', '-m', 'second');
+  await assert.rejects(store.publish('app', await build(root), null), { code: 'store.conflict' });
 });
 
 test('publishing to a repository without main only writes the graph branch', async () => {

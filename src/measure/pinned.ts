@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DEFAULT_EXCLUDE } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { git, runGit } from '../core/exec.js';
-import { graphDir, home, safeSegment } from '../core/paths.js';
+import { PRIVATE_FOLDER, graphDir, home, safeSegment } from '../core/paths.js';
 import { currentProject } from '../core/project.js';
 import { buildGraph } from '../sync/build.js';
 import { localGraph, setCurrent } from '../sync/local.js';
@@ -36,7 +36,7 @@ export async function checkout(name: string, pinned: PinnedProject): Promise<Che
   const found = { root: join(base, 'repo'), home: join(base, 'home') };
   if (await at(found.root, pinned)) return found;
   await rm(found.root, { recursive: true, force: true });
-  await mkdir(found.root, { recursive: true });
+  await mkdir(found.root, PRIVATE_FOLDER);
   const cwd = found.root;
   await git(['init', '--quiet'], { cwd });
   await git(['config', 'core.autocrlf', 'false'], { cwd });
@@ -84,7 +84,7 @@ export async function pinnedGraph(
       );
       const ms = Date.now() - started;
       const target = join(graphDir(project.id), commit);
-      await mkdir(target, { recursive: true });
+      await mkdir(target, PRIVATE_FOLDER);
       for (const entry of await readdir(bundle.dir)) {
         await copyFile(join(bundle.dir, entry), join(target, entry));
       }

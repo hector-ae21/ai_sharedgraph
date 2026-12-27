@@ -1,7 +1,10 @@
-import { clean } from '../core/text.js';
 import type { Graph, GraphNode } from '../types/index.js';
 import { isTestPath } from './source.js';
 import type { Definition, ParsedQuery, SymbolMatch } from './types.js';
+
+const MAX_NAME = 200;
+const UNREADABLE = /[\s\p{C}\p{Default_Ignorable_Code_Point}]/u;
+const OPERATOR = /^operator (?:(?:new|delete)(?:\[\])?|[A-Za-z_]\w*[*&]?)$/;
 
 /**
  * Splits a query such as `name`, `name@file`, `Class::method`, `$object->method`,
@@ -41,7 +44,8 @@ export function graphDefinitions(graph: Graph): Definition[] {
   for (const edge of graph.edges) {
     if (edge.relation !== 'method') continue;
     const label = labels.get(edge.source);
-    if (label !== undefined) owners.set(edge.target, bareName(label));
+    const owner = label === undefined ? null : bareName(label);
+    if (owner !== null) owners.set(edge.target, owner);
   }
   const found: Definition[] = [];
   for (const node of graph.nodes) {
@@ -122,8 +126,17 @@ function toDefinition(node: GraphNode, owner: string | null): Definition | null 
   };
 }
 
-function bareName(label: string): string {
-  return clean(label.replace(/^\./, '').replace(/\(.*$/s, ''))
+/**
+ * The name in a label, or `null` when it could be read as anything but the name
+ * of a symbol: it holds white space, control or invisible characters, or is very
+ * long. C++ operators named with a second word are accepted.
+ */
+function bareName(label: string): string | null {
+  const name = label
+    .replace(/^\./, '')
+    .replace(/\(.*$/s, '')
     .split(/::|->|\./)
     .pop() as string;
+  if (name.length > MAX_NAME) return null;
+  return OPERATOR.test(name) || !UNREADABLE.test(name) ? name : null;
 }

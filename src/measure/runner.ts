@@ -1,4 +1,4 @@
-import type { Executable } from '../agents/executable.js';
+import type { Executable } from '../core/executable.js';
 import { run } from '../core/exec.js';
 import { clean, redact } from '../core/text.js';
 import type { Equipment } from './equip.js';
@@ -136,7 +136,7 @@ export function score(
 
 function bare(name: string): string {
   return name
-    .replace(/\(.*$/, '')
+    .replace(/\(.*$/s, '')
     .split(/::|\.|->|\/|#/)
     .pop() as string;
 }
@@ -144,7 +144,7 @@ function bare(name: string): string {
 function path(value: string, roots: string[]): string {
   const slashes = (text: string): string => text.trim().replace(/\\/g, '/');
   let found = slashes(value).replace(/:\d+(-\d+)?$/, '');
-  for (const root of roots.map((entry) => slashes(entry).replace(/\/+$/, ''))) {
+  for (const root of roots.map((entry) => slashes(entry).replace(/(?<!\/)\/+$/, ''))) {
     for (const prefix of [root, root.split('/').pop() as string]) {
       if (prefix && found.toLowerCase().startsWith(`${prefix.toLowerCase()}/`)) {
         found = found.slice(prefix.length + 1);

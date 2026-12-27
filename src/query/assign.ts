@@ -1,4 +1,5 @@
 import { posix } from 'node:path';
+import { escapePattern } from '../core/text.js';
 import type { SourceFile } from './repo.js';
 import { imports } from './source.js';
 import type { Definition, Language } from './types.js';
@@ -217,10 +218,10 @@ function typesOf(
   types: TypeIndex,
   imported: ReturnType<typeof imports>,
 ): string[] {
-  const name = variable.replace(/\$/g, '\\$');
+  const name = escapePattern(variable);
   const patterns = [
     new RegExp(`(?<![\\w$])${name}\\s*\\??:(?!:)\\s*([^=,;){]+)`),
-    new RegExp(`([\\w\\\\]+)\\s+&?\\$${name}\\b`),
+    new RegExp(`(?<![\\w\\\\])([\\w\\\\]+)\\s+&?\\$${name}\\b`),
     new RegExp(`(?<![\\w])\\$?${name}\\s*=\\s*new\\s+([\\w\\\\]+)`),
     new RegExp(`(?<![\\w])\\$?${name}\\s*=\\s*(?:await\\s+)?&?([A-Z]\\w*)(?:::\\w+)?\\(`),
   ];

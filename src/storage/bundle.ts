@@ -1,14 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { Writable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createGunzip, gzipSync } from 'node:zlib';
-import { MODEL_POLICIES } from '../core/config.js';
+import { promisify } from 'node:util';
+import { gunzip, gzipSync } from 'node:zlib';
+import { isBranchName, MODEL_POLICIES } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
+import { readBounded } from '../core/files.js';
 import type { GraphFile, GraphMeta } from '../types/index.js';
+import { PRIVATE_FOLDER } from '../core/paths.js';
+
+const expand = promisify(gunzip);
 
 /** Largest accepted size of each file of a bundle, in bytes. */
 export const MAX_FILE_BYTES: Readonly<Record<GraphFile['path'] | 'meta.json', number>> = {
@@ -18,7 +20,10 @@ export const MAX_FILE_BYTES: Readonly<Record<GraphFile['path'] | 'meta.json', nu
 };
 
 /** Largest accepted size of the graph once decompressed, in bytes. */
-export const MAX_EXPANDED_BYTES = 512 * 1024 * 1024;
+export const MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
+
+const ENGINE_TEXT = /^[\w.+-]{1,64}$/;
+const DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /**
  * Whether a name is one a bundle may hold.
@@ -56,14 +61,15 @@ export function parseMeta(content: Buffer): GraphMeta {
   const valid =
     isObject(project) &&
     [project.host, project.owner, project.name, project.key].every(isText) &&
-    isText(value.branch) &&
+    typeof value.branch === 'string' &&
+    isBranchName(value.branch) &&
     typeof value.commit === 'string' &&
     /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value.commit) &&
     isDate(value.builtAt) &&
     isDate(value.committedAt) &&
     isObject(engine) &&
-    isText(engine.id) &&
-    isText(engine.version) &&
+    isEngineText(engine.id) &&
+    isEngineText(engine.version) &&
     MODEL_POLICIES.some((policy) => policy === value.model) &&
     isObject(counts) &&
     isCount(counts.nodes) &&
@@ -85,20 +91,21 @@ export function parseMeta(content: Buffer): GraphMeta {
 
 /**
  * Checks the files of a bundle folder against its `meta.json`: size, SHA-256
- * and, for the graph, that it decompresses within the limit.
+ * and, for the graph, that it decompresses within the limit and holds as many
+ * nodes and edges as the metadata says.
  *
  * @param dir - Folder of the bundle.
  * @returns The metadata.
  * @throws {@link SharedgraphError} `graph.version` or `graph.corrupt`.
  */
 export async function verifyBundle(dir: string): Promise<GraphMeta> {
-  const meta = parseMeta(await readBounded(`${dir}/meta.json`, MAX_FILE_BYTES['meta.json']));
+  const meta = parseMeta(await readFileOf(`${dir}/meta.json`, MAX_FILE_BYTES['meta.json']));
   for (const file of meta.files) {
-    const content = await readBounded(`${dir}/${file.path}`, MAX_FILE_BYTES[file.path]);
+    const content = await readFileOf(`${dir}/${file.path}`, MAX_FILE_BYTES[file.path]);
     if (content.length !== file.bytes || sha256(content) !== file.sha256) {
       throw corrupt(`${file.path} does not match its checksum`);
     }
-    if (file.path === 'graph.json.gz') await checkExpanded(`${dir}/${file.path}`);
+    if (file.path === 'graph.json.gz') await checkGraph(content, meta.counts);
   }
   return meta;
 }
@@ -142,8 +149,8 @@ export async function installFolder<T>(
 ): Promise<T> {
   const temporary = `${destination}.tmp-${randomUUID()}`;
   const previous = `${destination}.old-${randomUUID()}`;
-  await mkdir(dirname(destination), { recursive: true });
-  await mkdir(temporary);
+  await mkdir(dirname(destination), PRIVATE_FOLDER);
+  await mkdir(temporary, { mode: 0o700 });
   try {
     const result = await fill(temporary);
     const moved = await retry(() => rename(destination, previous)).then(
@@ -185,31 +192,42 @@ export async function retry<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-async function readBounded(path: string, limit: number): Promise<Buffer> {
+async function readFileOf(path: string, limit: number): Promise<Buffer> {
+  let content: Buffer | null;
   try {
-    const info = await stat(path);
-    if (!info.isFile() || info.size > limit) throw corrupt('a file is too large or not a file');
-    return await readFile(path);
-  } catch (error) {
-    if (error instanceof SharedgraphError) throw error;
+    content = await readBounded(path, limit);
+  } catch {
     throw corrupt('a file of the graph is missing');
+  }
+  if (!content) throw corrupt('a file is too large or not a file');
+  return content;
+}
+
+async function checkGraph(packed: Buffer, counts: GraphMeta['counts']): Promise<void> {
+  let text: Buffer;
+  try {
+    text = await expand(packed, { maxOutputLength: MAX_EXPANDED_BYTES });
+  } catch (error) {
+    const tooLarge = (error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE';
+    throw corrupt(
+      tooLarge ? 'the graph expands beyond the limit' : 'graph.json.gz is not valid gzip',
+    );
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(text.toString('utf8'));
+  } catch {
+    throw corrupt('graph.json.gz does not hold JSON');
+  }
+  const nodes = isObject(data) ? data.nodes : null;
+  const edges = isObject(data) ? (data.links ?? data.edges) : null;
+  if (!hasLength(nodes, counts.nodes) || !hasLength(edges, counts.edges)) {
+    throw corrupt('the graph does not hold what meta.json counts');
   }
 }
 
-async function checkExpanded(path: string): Promise<void> {
-  let total = 0;
-  const counter = new Writable({
-    write(chunk: Buffer, _encoding, done) {
-      total += chunk.length;
-      done(total > MAX_EXPANDED_BYTES ? corrupt('the graph expands beyond the limit') : null);
-    },
-  });
-  try {
-    await pipeline(createReadStream(path), createGunzip(), counter);
-  } catch (error) {
-    if (error instanceof SharedgraphError) throw error;
-    throw corrupt('graph.json.gz is not valid gzip');
-  }
+function hasLength(value: unknown, length: number): boolean {
+  return Array.isArray(value) && value.length === length;
 }
 
 function corrupt(problem: string): SharedgraphError {
@@ -224,8 +242,16 @@ function isText(value: unknown): boolean {
   return typeof value === 'string' && value.length > 0;
 }
 
+function isEngineText(value: unknown): boolean {
+  return typeof value === 'string' && ENGINE_TEXT.test(value);
+}
+
+/** An ISO 8601 date and time of a day that exists. */
 function isDate(value: unknown): boolean {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+  const match = typeof value === 'string' ? DATE.exec(value) : null;
+  if (!match || Number.isNaN(Date.parse(match[0]))) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day;
 }
 
 function isCount(value: unknown): boolean {

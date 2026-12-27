@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { runDetached } from '../core/exec.js';
+import { ignoreCurrentFolderPrograms, runDetached } from '../core/exec.js';
 
 /**
  * Updates the copy of a project graph in a process of its own, which outlives
@@ -22,5 +22,6 @@ export function refreshBelowInBackground(folder: string): void {
 
 function pull(args: string[]): void {
   const cli = fileURLToPath(new URL('../../bin/sharedgraph.js', import.meta.url));
+  ignoreCurrentFolderPrograms();
   runDetached(process.execPath, [cli, 'pull', ...args]);
 }

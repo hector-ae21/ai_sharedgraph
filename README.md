@@ -45,6 +45,9 @@ sharedgraph build
 sharedgraph publish
 ```
 
+No filter of the project runs during `build`: files kept in Git LFS or git-crypt reach the engine as
+their stored pointer or cipher text.
+
 On any other computer:
 
 ```bash
@@ -121,7 +124,8 @@ engines:
   graphify: /opt/graphify/bin/graphify
 ```
 
-Do not put passwords or tokens in a URL. Use a Git credential helper or SSH.
+The path of an engine must be absolute. Do not put passwords or tokens in a URL: use a Git
+credential helper or SSH.
 
 ## Claude Code
 

@@ -49,7 +49,7 @@ export function parseRemote(url: string): ProjectId {
     port && scheme !== 'ssh' && port !== DEFAULT_PORTS[scheme] ? `${hostName}:${port}` : hostName;
 
   const segments = path
-    .replace(/^\/+|\/+$/g, '')
+    .replace(/^\/+|(?<!\/)\/+$/g, '')
     .replace(/\.git$/i, '')
     .split('/');
   if (

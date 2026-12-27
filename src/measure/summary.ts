@@ -127,7 +127,7 @@ export function markdown(summary: MeasureSummary, records: RunRecord[]): string 
       ...table(
         [title, ...modes],
         Object.keys(found).map((name) => [
-          name.replace(/\|/g, '\\|'),
+          name.replace(/[\\|]/g, '\\$&'),
           ...modes.map((mode) => {
             const metrics = found[name]?.[mode]?.metrics;
             if (!metrics?.f1) return '-';

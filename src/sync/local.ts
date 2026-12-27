@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { withLock } from '../core/locks.js';
-import { graphDir } from '../core/paths.js';
+import { PRIVATE_FOLDER, graphDir } from '../core/paths.js';
 import { installFolder, parseMeta, retry, sha256, verifyBundle } from '../storage/bundle.js';
 import type { GraphBundle, GraphMeta, ProjectId } from '../types/index.js';
 
@@ -59,7 +59,7 @@ export async function setCurrent(
 ): Promise<void> {
   const base = graphDir(id);
   const temporary = join(base, `${POINTER}.${randomUUID()}`);
-  await mkdir(base, { recursive: true });
+  await mkdir(base, PRIVATE_FOLDER);
   try {
     const pointer = { revision, fetchedAt: new Date().toISOString(), builtIn: options.builtIn };
     await writeFile(temporary, JSON.stringify(pointer));

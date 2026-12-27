@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { home } from '../../src/core/paths.js';
@@ -9,6 +9,15 @@ import { folder } from '../support/sandbox.js';
 
 const id = parseRemote('https://example.invalid/acme/app');
 
+function modified(path: string): number {
+  const file = openSync(path, 'r');
+  try {
+    return fstatSync(file).mtimeMs;
+  } finally {
+    closeSync(file);
+  }
+}
+
 test('checkouts are noted once, listed below a folder and forgotten when gone', async () => {
   const above = folder();
   const elsewhere = folder();
@@ -17,7 +26,7 @@ test('checkouts are noted once, listed below a folder and forgotten when gone', 
   const file = join(home(), 'roots.json');
   utimesSync(file, new Date(0), new Date(0));
   await rememberRoot(id, above);
-  assert.equal(statSync(file).mtimeMs, 0);
+  assert.equal(modified(file), 0);
 
   assert.deepEqual(await knownRoots(above), [{ id, root: above }]);
   if (process.platform === 'win32') {
