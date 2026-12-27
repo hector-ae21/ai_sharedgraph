@@ -1,0 +1,85 @@
+{
+  "name": "sharedgraph",
+  "version": "0.1.0",
+  "description": "Build code graphs once, share them through Git and query them from your coding agent",
+  "keywords": [
+    "code-graph",
+    "call-graph",
+    "coding-agent",
+    "claude-code",
+    "git"
+  ],
+  "homepage": "https://github.com/hector-ae21/sharedgraph#readme",
+  "bugs": {
+    "url": "https://github.com/hector-ae21/sharedgraph/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hector-ae21/sharedgraph.git"
+  },
+  "license": "Apache-2.0",
+  "author": "Hector Arrechea (https://github.com/hector-ae21)",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "sharedgraph": "bin/sharedgraph.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "schemas",
+    "CHANGELOG.md",
+    ".claude-plugin",
+    "hooks",
+    "skills"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "clean": "node scripts/clean.mjs",
+    "clean:build": "node scripts/clean.mjs build",
+    "clean:test": "node scripts/clean.mjs test",
+    "build": "npm run clean:build && tsc",
+    "format": "prettier --write src test scripts bin schemas .github/workflows .github/codeql package.json tsconfig.json tsconfig.test.json eslint.config.mjs .prettierrc.json",
+    "format:check": "prettier --check src test scripts bin schemas .github/workflows .github/codeql package.json tsconfig.json tsconfig.test.json eslint.config.mjs .prettierrc.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint src bin scripts",
+    "test": "npm run verify",
+    "test:unit": "npm run build && npm run clean:test && tsc -p tsconfig.test.json && node scripts/run-tests.mjs",
+    "coverage": "npm run build && npm run clean:test && tsc -p tsconfig.test.json --sourceMap && node scripts/coverage.mjs",
+    "test:package": "npm run build && node scripts/verify-package.mjs",
+    "test:source-policy": "node scripts/verify-source-policy.mjs",
+    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run test:unit && npm run test:package",
+    "verify:workflows": "node scripts/verify-workflows.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@microsoft/tsdoc": "^0.17.0",
+    "@types/node": "^24.0.0",
+    "@typescript-eslint/parser": "^8.67.0",
+    "ajv": "^8.17.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-tsdoc": "^0.5.2",
+    "prettier": "3.10.3",
+    "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree@8.56.1": {
+      "minimatch": "^11.0.8"
+    }
+  }
+}
