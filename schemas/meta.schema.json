@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/hector-ae21/ai_sharedgraph/v0.x/schemas/meta.schema.json",
+  "title": "meta.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "formatVersion",
+    "project",
+    "branch",
+    "commit",
+    "committedAt",
+    "builtAt",
+    "engine",
+    "model",
+    "files",
+    "counts"
+  ],
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "owner", "name", "key"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "key": { "type": "string", "pattern": "^[a-z0-9._~/-]+$" }
+      }
+    },
+    "branch": {
+      "type": "string",
+      "pattern": "^(?![-/])(?!.*(?:\\.\\.|@\\{|//))[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+(?<![/.])$"
+    },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "committedAt": { "type": "string", "format": "date-time" },
+    "builtAt": { "type": "string", "format": "date-time" },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[\\w.+-]{1,64}$" },
+        "version": { "type": "string", "pattern": "^[\\w.+-]{1,64}$" }
+      }
+    },
+    "model": { "enum": ["none", "gemini"] },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "bytes", "sha256"],
+        "properties": {
+          "path": { "enum": ["graph.json.gz", "report.md"] },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges"],
+      "properties": {
+        "nodes": { "type": "integer", "minimum": 0 },
+        "edges": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

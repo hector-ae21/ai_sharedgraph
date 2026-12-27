@@ -1,0 +1,125 @@
+import { resolve } from 'node:path';
+import { SharedgraphError } from '../../core/errors.js';
+import { plural } from '../../core/text.js';
+import type { Command, CommandContext, CommandResult, PullOutcome } from '../../types/index.js';
+import { usage } from '../args.js';
+import { pullUnder } from '../under.js';
+import {
+  findEntry,
+  findStore,
+  notFoundHint,
+  oldAddress,
+  requireEntry,
+  requireProject,
+  requireStore,
+  shortCommit,
+} from '../shared.js';
+
+const WORDS = {
+  updated: 'updated',
+  current: 'current',
+  available: 'would fetch',
+  failed: 'failed',
+} as const;
+
+async function pullAll(
+  { terminal }: CommandContext,
+  under: string,
+  dryRun: boolean,
+): Promise<CommandResult> {
+  const projects = await pullUnder(under, dryRun);
+  if (projects.some((project) => project.noStore)) {
+    terminal.err(`note: some projects have no store. ${await notFoundHint()}`);
+  }
+  const count = (state: PullOutcome['state']): number =>
+    projects.filter((project) => project.state === state).length;
+  const lines = [];
+  for (const { project, state, commit, error, builtHere } of projects) {
+    if (state === 'no-graph') continue;
+    const note = builtHere ? ' (built here)' : '';
+    lines.push(`${WORDS[state]} ${project} ${error ?? shortCommit(commit ?? '')}${note}`);
+  }
+  const fetched = dryRun
+    ? `${count('available')} to fetch`
+    : `${count('updated')} updated, ${count('current')} up to date`;
+  lines.push(
+    `${plural(projects.length, 'project')}: ${fetched}, ${count('no-graph')} without a graph, ${count('failed')} failed`,
+  );
+  return {
+    data: { dryRun, under, projects },
+    lines,
+    ...(count('failed') > 0 ? { exitCode: 1 as const } : {}),
+  };
+}
+
+export const pull: Command = {
+  name: 'pull',
+  usage: 'pull [path | --under <folder>] [--dry-run]',
+  summary: 'Fetch the published graph of one project, or of all below a folder',
+  options: {
+    under: {
+      type: 'string',
+      value: '<folder>',
+      help: 'Fetch for every Git project below this folder',
+    },
+    'dry-run': { type: 'boolean', help: 'Show what would be fetched and change nothing' },
+  },
+  positionals: [0, 1],
+  example: 'sharedgraph pull --under ~/code',
+  async run(context) {
+    const under = context.args.values.get('under')?.[0];
+    if (under !== undefined) {
+      if (context.args.positionals.length > 0) throw usage('Give a path or --under, not both.');
+      return pullAll(context, resolve(context.cwd, under), context.args.flags.has('dry-run'));
+    }
+    const project = await requireProject(context, context.args.positionals[0]);
+    const missing = new SharedgraphError(
+      'graph.missing',
+      `No graph is published for ${project.id.key}.`,
+      { hint: 'Build and publish one with sharedgraph build and sharedgraph publish.' },
+    );
+    if (context.args.flags.has('dry-run')) {
+      const store = await requireStore(project);
+      const { name } = await requireEntry(store, project.id);
+      const published = await store.find(name);
+      if (!published) throw missing;
+      if (!published.meta) {
+        throw new SharedgraphError(
+          published.problem ?? 'graph.corrupt',
+          `The published graph of ${name} cannot be read.`,
+        );
+      }
+      const { key } = published.meta.project;
+      if (key !== project.id.key) throw oldAddress(key);
+      const { localGraph } = await import('../../sync/local.js');
+      const { keepsBuild } = await import('../../sync/pull.js');
+      const local = await localGraph(project.id);
+      const kept = local && (await keepsBuild(local, published.meta.commit)) ? local : null;
+      return {
+        data: { dryRun: true, store: store.url, published, keptBuild: kept !== null },
+        lines: [
+          kept
+            ? `Already current: would keep the graph built here of ${shortCommit(kept.meta.commit)}`
+            : `Would fetch ${name} at ${shortCommit(published.meta.commit)} from ${store.url}`,
+        ],
+      };
+    }
+    const { pullGraph } = await import('../../sync/pull.js');
+    const store = await findStore(project);
+    if (!store) {
+      throw new SharedgraphError('graph.missing', missing.message, { hint: await notFoundHint() });
+    }
+    const graph = await pullGraph(project.id, { store });
+    if (!graph) {
+      const entry = findEntry(await store.readConfig(), project.id);
+      const key = entry && (await store.find(entry.name))?.meta?.project.key;
+      throw key && key !== project.id.key ? oldAddress(key) : missing;
+    }
+    const { meta, updated, keptBuild = false } = graph;
+    const commit = shortCommit(meta.commit);
+    const line = keptBuild
+      ? `Already current: the graph built here of ${commit} is not older than the published one`
+      : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
+    return { data: { dryRun: false, updated, keptBuild, meta }, lines: [line] };
+  },
+};

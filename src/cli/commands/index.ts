@@ -1,0 +1,31 @@
+import type { Command } from '../../types/index.js';
+import { add } from './add.js';
+import { build } from './build.js';
+import { doctor } from './doctor.js';
+import { sessionStart } from './hook.js';
+import { init } from './init.js';
+import { publish } from './publish.js';
+import { pull } from './pull.js';
+import { callees, callers, path } from './query.js';
+import { setup } from './setup.js';
+import { status } from './status.js';
+import { uninstall } from './uninstall.js';
+import { measure } from './measure.js';
+
+/** Every command, in the order of the help. */
+export const commands: readonly Command[] = [
+  setup,
+  init,
+  add,
+  build,
+  publish,
+  pull,
+  status,
+  doctor,
+  callers,
+  callees,
+  path,
+  measure,
+  sessionStart,
+  uninstall,
+];

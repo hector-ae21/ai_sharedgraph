@@ -1,0 +1,36 @@
+/** Which models may receive the content of a project. `none` means local analysis only. */
+export type ModelPolicy = 'none' | 'gemini';
+
+/** One project listed in a store. */
+export interface ProjectEntry {
+  /** Git URL of the project. */
+  url: string;
+  /** Branch the graph is built from. */
+  branch: string;
+  /** Engine id, when it differs from the store default. */
+  engine?: string;
+  /** Model policy, when it differs from the store default. */
+  model?: ModelPolicy;
+  /** Exclude patterns added for this project. */
+  exclude?: string[];
+}
+
+/** The content of `sharedgraph.yml` in a store. */
+export interface StoreConfig {
+  /** Format version of the file. */
+  version: 1;
+  /** Values used by projects that do not set their own. */
+  defaults: { engine: string; model: ModelPolicy; exclude: string[] };
+  /** Projects by their name inside the store. */
+  projects: Record<string, ProjectEntry>;
+}
+
+/** The content of `config.yml` in the Sharedgraph home folder. */
+export interface UserConfig {
+  /** Format version of the file. */
+  version: 1;
+  /** Store URL by `host/owner`. */
+  stores: Record<string, string>;
+  /** Executable by engine id, for engines that are not on `PATH`. */
+  engines?: Record<string, string>;
+}

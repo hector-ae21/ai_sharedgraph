@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/hector-ae21/ai_sharedgraph/v0.x/schemas/sharedgraph.schema.json",
+  "title": "sharedgraph.yml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine": { "$ref": "#/$defs/engine" },
+        "model": { "$ref": "#/$defs/model" },
+        "exclude": { "$ref": "#/$defs/exclude" }
+      }
+    },
+    "projects": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "branch"],
+        "properties": {
+          "url": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 },
+          "engine": { "$ref": "#/$defs/engine" },
+          "model": { "$ref": "#/$defs/model" },
+          "exclude": { "$ref": "#/$defs/exclude" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "model": { "enum": ["none", "gemini"] },
+    "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

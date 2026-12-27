@@ -1,0 +1,241 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
+import { parse, stringify } from 'yaml';
+import type { ModelPolicy, ProjectEntry, StoreConfig, UserConfig } from '../types/index.js';
+import { SharedgraphError } from './errors.js';
+import { PRIVATE_FOLDER, home } from './paths.js';
+import { clean } from './text.js';
+
+/** Model policies, from the most to the least private. */
+export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'gemini'];
+
+/** Files a new store leaves out of every graph. */
+export const DEFAULT_EXCLUDE: readonly string[] = [
+  '*.svg',
+  '*.lock',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  '*.min.js',
+  'dist/**',
+  'build/**',
+];
+
+/**
+ * Checks a name of a project inside a store. It becomes part of a branch name.
+ *
+ * @param name - The name.
+ * @returns Whether it is accepted.
+ */
+export function isProjectName(name: string): boolean {
+  return (
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name) &&
+    !name.includes('..') &&
+    !name.endsWith('.') &&
+    !name.toLowerCase().endsWith('.lock')
+  );
+}
+
+/**
+ * Checks a URL that is going to be saved: not empty, not an option of Git and
+ * without a password or a token.
+ *
+ * @param url - The URL or local path.
+ * @returns What is wrong with it, or `null`. The answer never repeats the URL.
+ */
+export function urlProblem(url: string): string | null {
+  if (url.trim() === '' || url.startsWith('-') || /[\u0000-\u001f\u007f-\u009f]/.test(url)) {
+    return 'is not a URL';
+  }
+  const web = /^https?:\/\/[^/?#]*@/i.test(url);
+  const password = /^[a-z][a-z0-9+.-]*:\/\/[^/?#@:]*:[^/?#]*@/i.test(url);
+  const query = /^[a-z][a-z0-9+.-]*:\/\/[^?#]*[?#]/i.test(url);
+  return web || password || query
+    ? 'holds credentials or a query; remove them and use a Git credential helper'
+    : null;
+}
+
+/**
+ * Reads the content of `sharedgraph.yml`. Unknown keys are errors.
+ *
+ * @param text - The YAML document.
+ * @returns The configuration, with the defaults filled in.
+ * @throws {@link SharedgraphError} `config.invalid`, naming the key that is wrong.
+ */
+export function parseStoreConfig(text: string): StoreConfig {
+  const file = 'sharedgraph.yml';
+  const root = mapping(document(text, file), file, ['version', 'defaults', 'projects']);
+  if (root.version !== 1) throw wrong(file, 'version must be 1');
+  const defaults = mapping(root.defaults ?? {}, `${file}: defaults`, [
+    'engine',
+    'model',
+    'exclude',
+  ]);
+  const projects: Record<string, ProjectEntry> = {};
+  const seen = new Set<string>();
+  for (const [name, value] of Object.entries(
+    mapping(root.projects ?? {}, `${file}: projects`, null),
+  )) {
+    const at = `${file}: projects.${clean(name)}`;
+    if (!isProjectName(name)) {
+      throw wrong(at, 'a project name holds letters, digits, ".", "_" and "-"');
+    }
+    if (seen.has(name.toLowerCase())) throw wrong(at, 'two names differ only in case');
+    seen.add(name.toLowerCase());
+    projects[name] = entry(value, at);
+  }
+  return {
+    version: 1,
+    defaults: {
+      engine: defaults.engine === undefined ? 'graphify' : engine(defaults.engine, file),
+      model: defaults.model === undefined ? 'none' : model(defaults.model, `${file}: defaults`),
+      exclude:
+        defaults.exclude === undefined ? [] : patterns(defaults.exclude, `${file}: defaults`),
+    },
+    projects,
+  };
+}
+
+/**
+ * Writes a store configuration as YAML.
+ *
+ * @param config - The configuration.
+ * @returns The document.
+ * @throws {@link SharedgraphError} `config.invalid` when it would not be read back.
+ */
+export function formatStoreConfig(config: StoreConfig): string {
+  const text = stringify(config, { lineWidth: 0 });
+  parseStoreConfig(text);
+  return text;
+}
+
+/**
+ * Reads `config.yml` from the Sharedgraph home folder.
+ *
+ * @returns The configuration, empty when the file does not exist.
+ * @throws {@link SharedgraphError} `config.invalid`.
+ */
+export async function readUserConfig(): Promise<UserConfig> {
+  const path = join(home(), 'config.yml');
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { version: 1, stores: {} };
+    throw new SharedgraphError('config.invalid', `Cannot read ${path}.`, { cause: error });
+  }
+  return userConfig(document(text, path), path);
+}
+
+/**
+ * Replaces `config.yml` in the Sharedgraph home folder.
+ *
+ * @param config - The configuration.
+ * @throws {@link SharedgraphError} `config.invalid` when it is not valid.
+ */
+export async function writeUserConfig(config: UserConfig): Promise<void> {
+  const path = join(home(), 'config.yml');
+  const checked = userConfig(config, path);
+  await mkdir(home(), PRIVATE_FOLDER);
+  const temporary = `${path}.${randomUUID()}`;
+  try {
+    await writeFile(temporary, stringify(checked, { lineWidth: 0 }), { mode: 0o600 });
+    await rename(temporary, path);
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
+
+function userConfig(value: unknown, file: string): UserConfig {
+  const root = mapping(value, file, ['version', 'stores', 'engines']);
+  if (root.version !== 1) throw wrong(file, 'version must be 1');
+  const stores: Record<string, string> = {};
+  for (const [name, url] of Object.entries(mapping(root.stores ?? {}, `${file}: stores`, null))) {
+    const at = `${file}: stores.${clean(name)}`;
+    if (!/^[^/\s]+(?:\/[^/\s]+)+$/.test(name)) throw wrong(at, 'the key must be host/owner');
+    stores[name.toLowerCase()] = address(url, at);
+  }
+  if (root.engines === undefined) return { version: 1, stores };
+  const engines: Record<string, string> = {};
+  for (const [id, command] of Object.entries(mapping(root.engines, `${file}: engines`, null))) {
+    if (typeof command !== 'string' || !isAbsolute(command)) {
+      throw wrong(`${file}: engines.${clean(id)}`, 'must be the absolute path of an executable');
+    }
+    engines[engine(id, file)] = command;
+  }
+  return { version: 1, stores, engines };
+}
+
+/**
+ * Whether a value can be the name of a branch.
+ *
+ * @param value - The name.
+ * @returns Whether Git would accept it as a branch name.
+ */
+export function isBranchName(value: string): boolean {
+  return /^(?![-/])(?!.*(?:\.\.|@\{|\/\/))[^\u0000-\u0020\u007f~^:?*[\\]+(?<![/.])$/.test(value);
+}
+
+function entry(value: unknown, at: string): ProjectEntry {
+  const source = mapping(value, at, ['url', 'branch', 'engine', 'model', 'exclude']);
+  const branch = source.branch;
+  if (typeof branch !== 'string' || !isBranchName(branch)) {
+    throw wrong(at, 'branch must be a branch name');
+  }
+  const result: ProjectEntry = { url: address(source.url, `${at}.url`), branch };
+  if (source.engine !== undefined) result.engine = engine(source.engine, at);
+  if (source.model !== undefined) result.model = model(source.model, at);
+  if (source.exclude !== undefined) result.exclude = patterns(source.exclude, at);
+  return result;
+}
+
+function address(value: unknown, at: string): string {
+  if (typeof value !== 'string') throw wrong(at, 'must be a URL');
+  const problem = urlProblem(value);
+  if (problem) throw wrong(at, problem);
+  return value;
+}
+
+function engine(value: unknown, at: string): string {
+  if (typeof value !== 'string' || !/^[a-z][a-z0-9-]*$/.test(value)) {
+    throw wrong(at, 'engine must be an engine id');
+  }
+  return value;
+}
+
+function model(value: unknown, at: string): ModelPolicy {
+  const found = MODEL_POLICIES.find((policy) => policy === value);
+  if (!found) throw wrong(at, `model must be one of ${MODEL_POLICIES.join(', ')}`);
+  return found;
+}
+
+function patterns(value: unknown, at: string): string[] {
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string' && item !== '')) {
+    throw wrong(at, 'exclude must be a list of patterns');
+  }
+  return value as string[];
+}
+
+function document(text: string, file: string): unknown {
+  try {
+    return parse(text, { maxAliasCount: 0 });
+  } catch (error) {
+    const reason = error instanceof Error ? (error.message.split('\n')[0] ?? '') : '';
+    throw wrong(file, `invalid YAML: ${clean(reason.replace(/:$/, ''))}`);
+  }
+}
+
+function mapping(value: unknown, at: string, keys: string[] | null): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw wrong(at, 'must be a mapping');
+  }
+  const unknown = keys && Object.keys(value).find((key) => !keys.includes(key));
+  if (unknown !== null && unknown !== undefined) {
+    throw wrong(at, `unknown key "${clean(unknown)}"; expected ${(keys as string[]).join(', ')}`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function wrong(at: string, problem: string): SharedgraphError {
+  return new SharedgraphError('config.invalid', `${at}: ${problem}`);
+}

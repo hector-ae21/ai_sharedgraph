@@ -1,0 +1,379 @@
+import { mkdir, stat } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { longPathHint, SharedgraphError } from '../core/errors.js';
+import { git, runGit } from '../core/exec.js';
+import { withLock } from '../core/locks.js';
+import { PRIVATE_FOLDER, storeDir } from '../core/paths.js';
+import { heldBranches } from '../core/snapshot.js';
+import { clean, redact } from '../core/text.js';
+import type { RunOptions, RunResult } from '../types/index.js';
+
+/** Hint shared by every "cannot reach that repository" failure. */
+export const NOT_FOUND_HINT =
+  'A private repository and a missing one look the same: check that it exists and that Git can sign in to it, or set the store for this owner in config.yml.';
+
+const LIST_TIMEOUT_MS = 30_000;
+const TRANSFER_TIMEOUT_MS = 300_000;
+const LOCK_WAIT_MS = TRANSFER_TIMEOUT_MS;
+
+/** Object plumbing on the local bare repository of a store, and its exchange with the remote. */
+export class Remote {
+  private identity: Record<string, string> | undefined;
+
+  private constructor(
+    private readonly target: string,
+    private readonly dir: string,
+  ) {}
+
+  /**
+   * Prepares the local bare repository of a store. It does not use the network.
+   *
+   * @param url - Git URL or path of a local repository.
+   * @returns The connection to the store.
+   * @throws {@link SharedgraphError} `config.invalid` when `url` is not a URL or a path.
+   */
+  static async open(url: string): Promise<Remote> {
+    if (url.trim() === '' || url.startsWith('-') || /[\u0000-\u001f]|^[a-z0-9+.-]+::/i.test(url)) {
+      throw new SharedgraphError('config.invalid', 'The store URL is not a URL or a path.');
+    }
+    const local = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/\\]{2,}:/.test(url);
+    const target = local ? resolve(url) : url;
+    const dir = storeDir(target);
+    const remote = new Remote(target, dir);
+    await remote.locked(async () => {
+      if (await exists(join(dir, 'HEAD'))) return;
+      await mkdir(dirname(dir), PRIVATE_FOLDER);
+      await git(['init', '--bare', '--quiet', dir]);
+    });
+    return remote;
+  }
+
+  /**
+   * The tips of every remote branch. Inside {@link withSnapshot} the remote is
+   * asked once, and a successful push updates what is held.
+   *
+   * @returns Commit by branch name.
+   */
+  async branches(): Promise<Map<string, string>> {
+    const held = heldBranches();
+    if (!held) return this.list();
+    let listing = held.get(this.target);
+    if (!listing) {
+      listing = this.list();
+      held.set(this.target, listing);
+      listing.catch(() => this.forget());
+    }
+    return listing;
+  }
+
+  private forget(): void {
+    heldBranches()?.delete(this.target);
+  }
+
+  /**
+   * The tips of remote branches, with their objects available locally.
+   *
+   * @param patterns - Branch names; a trailing `*` matches a whole group.
+   * @returns Commit by branch name, for the branches that exist.
+   */
+  async heads(...patterns: string[]): Promise<Map<string, string>> {
+    const all = await this.branches();
+    const wanted = (branch: string): boolean =>
+      patterns.some((pattern) =>
+        pattern.endsWith('*') ? branch.startsWith(pattern.slice(0, -1)) : branch === pattern,
+      );
+    const found = new Map([...all].filter(([branch]) => wanted(branch)));
+    const missing: string[] = [];
+    for (const [branch, sha] of found) {
+      const local = await this.plumb(['cat-file', '-e', `${sha}^{commit}`]);
+      if (local.code !== 0) missing.push(branch);
+    }
+    if (missing.length === 0) return found;
+    await this.locked(async () => {
+      const refspecs = missing.map(
+        (branch) => `+refs/heads/${branch}:refs/remotes/store/${branch}`,
+      );
+      try {
+        await this.network(
+          [
+            '-c',
+            'gc.autoDetach=false',
+            'fetch',
+            '--depth=1',
+            '--quiet',
+            '--no-tags',
+            '--no-write-fetch-head',
+            this.target,
+            ...refspecs,
+          ],
+          TRANSFER_TIMEOUT_MS,
+        );
+      } catch (error) {
+        this.forget();
+        throw error;
+      }
+      for (const branch of missing) {
+        const sha = await this.text(['rev-parse', `refs/remotes/store/${branch}`]);
+        found.set(branch, sha);
+        all.set(branch, sha);
+      }
+    });
+    return found;
+  }
+
+  /**
+   * The entries of the root tree of a commit.
+   *
+   * @param commit - A commit held locally.
+   * @returns Mode, type, object, size (blobs only) and name of each entry.
+   */
+  async tree(
+    commit: string,
+  ): Promise<{ mode: string; type: string; sha: string; size: number; name: string }[]> {
+    const result = await this.checked(['ls-tree', '-l', '-z', commit]);
+    return result.stdout
+      .toString('utf8')
+      .split('\0')
+      .filter((line) => line !== '')
+      .map((line) => {
+        const tab = line.indexOf('\t');
+        const [mode = '', type = '', sha = '', size = ''] = line.slice(0, tab).split(/ +/);
+        return { mode, type, sha, size: Number(size) || 0, name: line.slice(tab + 1) };
+      });
+  }
+
+  /**
+   * The bytes of a blob held locally.
+   *
+   * @param sha - The object.
+   * @param maxBytes - Largest accepted size.
+   * @returns The content.
+   */
+  async blob(sha: string, maxBytes: number): Promise<Buffer> {
+    return (await this.checked(['cat-file', 'blob', sha], { maxBytes })).stdout;
+  }
+
+  /**
+   * Stores bytes as a blob, without any conversion.
+   *
+   * @param content - The bytes.
+   * @returns The object.
+   */
+  async writeBlob(content: Buffer | string): Promise<string> {
+    return this.text(['hash-object', '-w', '--no-filters', '--stdin'], { input: content });
+  }
+
+  /**
+   * Stores a tree.
+   *
+   * @param entries - Its entries.
+   * @returns The object.
+   */
+  async writeTree(
+    entries: { mode: string; type: string; sha: string; name: string }[],
+  ): Promise<string> {
+    const input = entries
+      .map(({ mode, type, sha, name }) => `${mode} ${type} ${sha}\t${name}\0`)
+      .join('');
+    return this.text(['mktree', '-z'], { input });
+  }
+
+  /**
+   * Stores a commit, signed with the Git identity of the user when there is one.
+   *
+   * @param tree - Its tree.
+   * @param parent - Its parent, or `null` for a root commit.
+   * @param message - Its message.
+   * @returns The object.
+   */
+  async commit(tree: string, parent: string | null, message: string): Promise<string> {
+    this.identity ??= await this.fallbackIdentity();
+    const parents = parent === null ? [] : ['-p', parent];
+    return this.text(['commit-tree', tree, ...parents], { input: message, env: this.identity });
+  }
+
+  /**
+   * Pushes a commit to a branch.
+   *
+   * @param commit - The commit.
+   * @param branch - The remote branch.
+   * @param expected - `undefined` for a fast-forward push; otherwise the commit the
+   * branch must be at to be replaced, or `null` when it must not exist.
+   * @throws {@link SharedgraphError} `store.conflict` when the branch moved.
+   */
+  async push(commit: string, branch: string, expected?: string | null): Promise<void> {
+    const ref = `refs/heads/${branch}`;
+    const lease = expected === undefined ? [] : [`--force-with-lease=${ref}:${expected ?? ''}`];
+    try {
+      await this.network(
+        ['push', '--porcelain', ...lease, this.target, `${commit}:${ref}`],
+        TRANSFER_TIMEOUT_MS,
+      );
+    } catch (error) {
+      this.forget();
+      throw error;
+    }
+    (await heldBranches()?.get(this.target))?.set(branch, commit);
+  }
+
+  private async list(): Promise<Map<string, string>> {
+    const listed = await this.network(['ls-remote', this.target, 'refs/heads/*'], LIST_TIMEOUT_MS);
+    const found = new Map<string, string>();
+    for (const line of listed.stdout.toString('utf8').split('\n')) {
+      const match = /^([0-9a-f]{40,64})\trefs\/heads\/(.+)$/.exec(line.trim());
+      if (match) found.set(match[2] as string, match[1] as string);
+    }
+    return found;
+  }
+
+  private async fallbackIdentity(): Promise<Record<string, string>> {
+    const env: Record<string, string> = {};
+    for (const [key, variable, fallback] of [
+      ['user.name', 'NAME', 'sharedgraph'],
+      ['user.email', 'EMAIL', 'sharedgraph@localhost'],
+    ] as const) {
+      if ((await this.plumb(['config', '--get', key])).code === 0) continue;
+      for (const role of ['AUTHOR', 'COMMITTER']) {
+        const name = `GIT_${role}_${variable}`;
+        if (!process.env[name]) env[name] = fallback;
+      }
+    }
+    return env;
+  }
+
+  private locked<T>(task: () => Promise<T>): Promise<T> {
+    const name = this.dir.split(/[\\/]/).pop() ?? 'store';
+    return withLock(`store-${name}`, task, { waitMs: LOCK_WAIT_MS });
+  }
+
+  private plumb(args: string[], options: RunOptions = {}): Promise<RunResult> {
+    return runGit([`--git-dir=${this.dir}`, ...args], options);
+  }
+
+  private async checked(args: string[], options: RunOptions = {}): Promise<RunResult> {
+    const result = await this.plumb(args, options);
+    if (result.code !== 0) {
+      throw new SharedgraphError(
+        'git.failed',
+        `git ${args[0]} failed (exit ${result.code}): ${readable(result.stderr)}`,
+        longPathHint(result.stderr),
+      );
+    }
+    return result;
+  }
+
+  private async text(args: string[], options: RunOptions = {}): Promise<string> {
+    return (await this.checked(args, options)).stdout.toString('utf8').trim();
+  }
+
+  /** Variables that keep Git and SSH from opening a window or asking for a password. */
+  private async silent(): Promise<Record<string, string>> {
+    const env: Record<string, string> = {
+      GIT_ASKPASS: '',
+      SSH_ASKPASS: '',
+      SSH_ASKPASS_REQUIRE: 'never',
+      GCM_INTERACTIVE: 'never',
+    };
+    const custom =
+      process.env.GIT_SSH_COMMAND ||
+      process.env.GIT_SSH ||
+      (await this.plumb(['config', '--get', 'core.sshCommand'])).code === 0;
+    if (!custom) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
+    return env;
+  }
+
+  private async network(args: string[], timeoutMs: number): Promise<RunResult> {
+    let result: RunResult;
+    try {
+      result = await this.plumb(
+        ['-c', 'credential.interactive=never', '-c', 'core.askPass=', ...args],
+        {
+          timeoutMs,
+          env: await this.silent(),
+        },
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/exceeded \d+ ms/.test(message)) {
+        throw new SharedgraphError('store.offline', 'The store did not answer in time.', {
+          cause: error,
+        });
+      }
+      throw new SharedgraphError('git.failed', `git could not run: ${readable(message)}`, {
+        ...(longPathHint(message) ?? { hint: 'Check that Git is installed and on PATH.' }),
+        cause: error,
+      });
+    }
+    if (result.code !== 0) throw classify(result);
+    return result;
+  }
+}
+
+/**
+ * Turns the output of a failed `ls-remote`, `fetch` or `push` into an error.
+ *
+ * @param result - The outcome of Git.
+ * @returns The failure with its code.
+ */
+export function classify(result: RunResult): SharedgraphError {
+  const detail = readable(result.stderr);
+  const tooLong = longPathHint(result.stderr);
+  if (tooLong) {
+    return new SharedgraphError('git.failed', `Git failed on the store: ${detail}`, tooLong);
+  }
+  const rejected = result.stdout
+    .toString('utf8')
+    .split('\n')
+    .find((line) => line.startsWith('!\t'));
+  if (rejected) {
+    const moved =
+      /stale info|non-fast-forward|fetch first|cannot lock|failed to lock|already exists|failed to update ref|incorrect old value/i;
+    return moved.test(`${rejected}\n${result.stderr}`)
+      ? new SharedgraphError('store.conflict', 'The store changed while publishing.')
+      : new SharedgraphError(
+          'store.denied',
+          `The store rejected the push: ${readable(rejected.slice(2))} ${detail}`,
+          { hint: 'Check branch protection and write access in the store.' },
+        );
+  }
+  const text = result.stderr;
+  if (
+    /could not resolve|failed to connect|couldn't connect|connection (refused|timed out|reset)|network is unreachable|timed out|early EOF|unexpected disconnect|SSL[ _]/i.test(
+      text,
+    )
+  ) {
+    return new SharedgraphError('store.offline', `The store cannot be reached: ${detail}`);
+  }
+  if (
+    /repository .{0,2000}?not found|does not appear to be a git repository|project you were looking for|returned error: 404/i.test(
+      text,
+    )
+  ) {
+    return new SharedgraphError('store.missing', `The store was not found: ${detail}`, {
+      hint: NOT_FOUND_HINT,
+    });
+  }
+  if (
+    /authentication failed|permission denied|access denied|could not read (username|password)|unable to get password|terminal prompts disabled|returned error: 40[13]|not allowed|could not read from remote repository/i.test(
+      text,
+    )
+  ) {
+    return new SharedgraphError('store.denied', `Access to the store was denied: ${detail}`, {
+      hint: NOT_FOUND_HINT,
+    });
+  }
+  return new SharedgraphError('git.failed', `Git failed on the store: ${detail}`);
+}
+
+function readable(text: string): string {
+  return redact(clean(text.trim())).slice(0, 1000);
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
