@@ -29,8 +29,9 @@ const reservedNames = [
 /** British forms that printed and published text spells the American way. */
 const britishSpelling =
   /\b(?:organis(?:ation|ations|e|ed|es|ing)|(?:behavi|col|fav|hon|neighb)our(?:s|al|ed|ing)?|catalogue[sd]?|(?:un)?recognis(?:e|ed|es|ing)|(?:un)?(?:labell|cancell)(?:ed|ing)|modell(?:ed|ing)|unmodelling|normalis(?:e|ed|es|ing|ation)|artefacts?|licence[sd]?|analys(?:ed|ing))\b/i;
-/** History keeps its words, and tests hold the words this rule rejects. */
-const spellingExempt = /^(?:CHANGELOG\.md|package-lock\.json|test\/)/;
+/** History and the questions as they were asked keep their words; tests hold the words this rule rejects. */
+const spellingExempt =
+  /^(?:CHANGELOG\.md|package-lock\.json|test\/|benchmark\/questions[-a-z]*\.yml$)/;
 const textKinds = new Set([
   ts.SyntaxKind.StringLiteral,
   ts.SyntaxKind.NoSubstitutionTemplateLiteral,

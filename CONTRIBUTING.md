@@ -50,7 +50,7 @@ The package on npmjs.com needs a trusted publisher for GitHub Actions with these
 | Field | Value |
 | --- | --- |
 | Organization or user | `hector-ae21` |
-| Repository | `sharedgraph` |
+| Repository | `ai_sharedgraph` |
 | Workflow filename | `release.yml` |
 | Environment name | `npm` |
 
