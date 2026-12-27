@@ -9,13 +9,13 @@
     "claude-code",
     "git"
   ],
-  "homepage": "https://github.com/hector-ae21/sharedgraph#readme",
+  "homepage": "https://github.com/hector-ae21/ai_sharedgraph#readme",
   "bugs": {
-    "url": "https://github.com/hector-ae21/sharedgraph/issues"
+    "url": "https://github.com/hector-ae21/ai_sharedgraph/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hector-ae21/sharedgraph.git"
+    "url": "git+https://github.com/hector-ae21/ai_sharedgraph.git"
   },
   "license": "Apache-2.0",
   "author": "Hector Arrechea (https://github.com/hector-ae21)",

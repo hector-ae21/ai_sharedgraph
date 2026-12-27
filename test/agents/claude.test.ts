@@ -18,7 +18,7 @@ const file = ${JSON.stringify(state)};
 const state = JSON.parse(fs.readFileSync(file, 'utf8'));
 const args = process.argv.slice(2);
 if (args.includes('--json')) {
-  const entry = args.includes('marketplace') ? { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/sharedgraph' } : { id: 'sharedgraph@sharedgraph' };
+  const entry = args.includes('marketplace') ? { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/ai_sharedgraph' } : { id: 'sharedgraph@sharedgraph' };
   console.log(JSON.stringify(state.installed ? [entry] : []));
 } else {
   state.ran.push(args.join(' '));
@@ -45,7 +45,7 @@ test('install adds the marketplace and the plugin, and a dry run changes nothing
   assert.deepEqual(ran(), []);
   assert.deepEqual(await agent.install({ dryRun: false }), planned);
   assert.deepEqual(ran(), [
-    'plugin marketplace add hector-ae21/sharedgraph',
+    'plugin marketplace add hector-ae21/ai_sharedgraph',
     'plugin install sharedgraph@sharedgraph',
   ]);
 });

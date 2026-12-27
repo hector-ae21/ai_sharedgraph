@@ -8,7 +8,7 @@ import type { Command, ErrorCode, OptionSpec, Terminal } from '../types/index.js
 import { parseArgs, usage } from './args.js';
 import { commands } from './commands/index.js';
 
-const ISSUES = 'https://github.com/hector-ae21/sharedgraph/issues';
+const ISSUES = 'https://github.com/hector-ae21/ai_sharedgraph/issues';
 
 const HINTS: Record<ErrorCode, string> = {
   'usage.invalid': 'Run sharedgraph --help.',

@@ -12,8 +12,8 @@ that needs a place for its data uses the Sharedgraph home folder.
 You need Node.js 24 or newer and Git.
 
 ```bash
-git clone https://github.com/hector-ae21/sharedgraph.git
-cd sharedgraph
+git clone https://github.com/hector-ae21/ai_sharedgraph.git
+cd ai_sharedgraph
 npm install
 npm run build      # compiles src/ to dist/
 npm run verify     # everything a pull request has to pass

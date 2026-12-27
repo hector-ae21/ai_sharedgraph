@@ -26,7 +26,7 @@ sharedgraph setup
 `setup` installs the plugin into Claude Code. To install it yourself, type this in Claude Code:
 
 ```text
-/plugin install sharedgraph --marketplace hector-ae21/sharedgraph
+/plugin install sharedgraph --marketplace hector-ae21/ai_sharedgraph
 ```
 
 Create an empty repository named `graphs` next to your projects, then:

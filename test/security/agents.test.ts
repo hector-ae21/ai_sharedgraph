@@ -31,7 +31,7 @@ after(path.restore);
 const set = (marketplaces: object[], plugins: object[] = []): void =>
   writeFileSync(state, JSON.stringify({ ran: [], marketplaces, plugins }));
 const ran = (): string[] => (JSON.parse(readFileSync(state, 'utf8')) as { ran: string[] }).ran;
-const OURS = { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/sharedgraph' };
+const OURS = { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/ai_sharedgraph' };
 
 test('setup stops at a marketplace of another repository with the same name', async () => {
   set([{ name: 'sharedgraph', source: 'github', repo: 'someone/else' }]);

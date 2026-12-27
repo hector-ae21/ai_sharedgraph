@@ -6,8 +6,8 @@
     "name": "Hector Arrechea",
     "url": "https://github.com/hector-ae21"
   },
-  "homepage": "https://github.com/hector-ae21/sharedgraph#readme",
-  "repository": "https://github.com/hector-ae21/sharedgraph",
+  "homepage": "https://github.com/hector-ae21/ai_sharedgraph#readme",
+  "repository": "https://github.com/hector-ae21/ai_sharedgraph",
   "license": "Apache-2.0",
   "keywords": ["code-graph", "call-graph", "git"]
 }

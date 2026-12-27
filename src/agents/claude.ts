@@ -9,7 +9,7 @@ import { findExecutable } from '../core/executable.js';
 import type { Executable } from '../core/executable.js';
 
 const MARKETPLACE = 'sharedgraph';
-const SOURCE = 'hector-ae21/sharedgraph';
+const SOURCE = 'hector-ae21/ai_sharedgraph';
 const PLUGIN = 'sharedgraph@sharedgraph';
 const TIMEOUT_MS = 120_000;
 const INSTALLED = 'claude-setup.json';

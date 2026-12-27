@@ -58,7 +58,7 @@ export const pull: Command = {
     under: {
       type: 'string',
       value: '<folder>',
-      help: 'Fetch for every known project below this folder',
+      help: 'Fetch for every Git project below this folder',
     },
     'dry-run': { type: 'boolean', help: 'Show what would be fetched and change nothing' },
   },
