@@ -1,0 +1,53 @@
+import { DEFAULT_EXCLUDE, readUserConfig, urlProblem, writeUserConfig } from '../../core/config.js';
+import { parseRemote } from '../../core/project.js';
+import { redact } from '../../core/text.js';
+import type { Command, StoreConfig } from '../../types/index.js';
+import { usage } from '../args.js';
+
+/** The `host/owner` a store serves by being there, when its URL names one. */
+function ownerOf(url: string): string | null {
+  try {
+    const id = parseRemote(url);
+    return `${id.host}/${id.owner}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export const init: Command = {
+  name: 'init',
+  usage: 'init <store-url> [--dry-run]',
+  summary: 'Create a store in an empty repository, or start using one',
+  options: { 'dry-run': { type: 'boolean' } },
+  positionals: [1, 1],
+  async run({ args }) {
+    const url = args.positionals[0] as string;
+    const problem = urlProblem(url);
+    if (problem) throw usage(`The store URL ${problem}.`);
+    const config: StoreConfig = {
+      version: 1,
+      defaults: { engine: 'graphify', model: 'none', exclude: [...DEFAULT_EXCLUDE] },
+      projects: {},
+    };
+    const owner = ownerOf(url);
+    const dryRun = args.flags.has('dry-run');
+    const { prepareGitStore } = await import('../../storage/git-store.js');
+    const existing = (await prepareGitStore(url, config, { dryRun })) === 'existing';
+    if (!dryRun && owner) {
+      const user = await readUserConfig();
+      await writeUserConfig({ ...user, stores: { ...user.stores, [owner]: url } });
+    }
+    const manual = 'To use it, add it under stores in config.yml, by host and owner';
+    const use = owner ? `${dryRun ? 'would use' : 'using'} it for the projects of ${owner}` : null;
+    const lines = existing
+      ? [use ? `Already a store: ${use}` : `Already a store. ${manual}`]
+      : [
+          `${dryRun ? 'Would create' : 'Created'} the store in ${redact(url)}`,
+          use ? `${use.charAt(0).toUpperCase()}${use.slice(1)}` : manual,
+        ];
+    return {
+      data: { dryRun, store: redact(url), owner, existing, ...(existing ? {} : { config }) },
+      lines,
+    };
+  },
+};
