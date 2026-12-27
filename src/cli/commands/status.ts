@@ -1,6 +1,6 @@
 import { readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
-import { plural } from '../../core/text.js';
+import { clean, plural } from '../../core/text.js';
 import type { Command, ErrorCode, ProjectContext } from '../../types/index.js';
 import {
   commitsBehind,
@@ -49,7 +49,13 @@ async function published(project: ProjectContext): Promise<Published> {
         next: missing,
       };
     }
-    const { commit } = graph.meta;
+    const { commit, project: owner } = graph.meta;
+    if (owner.key !== project.id.key) {
+      const line = entry
+        ? `store: ${url} has a graph of the old address ${clean(owner.key)}; build and publish it again`
+        : `store: ${url} has no graph of this project`;
+      return { url, commit: null, problem: 'graph.missing', line, next: missing };
+    }
     const next = entry ? PULL : ADD;
     return { url, commit, line: `store: ${url} has ${shortCommit(commit)}`, next };
   } catch (error) {

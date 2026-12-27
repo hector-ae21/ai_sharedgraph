@@ -4,6 +4,7 @@ import { SharedgraphError } from '../core/errors.js';
 import { git } from '../core/exec.js';
 import { currentProject, parseRemote } from '../core/project.js';
 import { rememberRoot } from '../core/roots.js';
+import { clean } from '../core/text.js';
 import type {
   CommandContext,
   ProjectContext,
@@ -52,6 +53,21 @@ export async function findStore(
 export async function notFoundHint(): Promise<string> {
   const { NOT_FOUND_HINT } = await import('../storage/resolve.js');
   return NOT_FOUND_HINT;
+}
+
+/**
+ * The failure for a store whose graph of a project was published under another
+ * address, such as before its repository was renamed. Such a graph is not used.
+ *
+ * @param key - Identity the graph was published with.
+ * @returns The error, `graph.missing`.
+ */
+export function oldAddress(key: string): SharedgraphError {
+  return new SharedgraphError(
+    'graph.missing',
+    `The published graph belongs to the old address ${clean(key)}.`,
+    { hint: 'Run sharedgraph build and sharedgraph publish.' },
+  );
 }
 
 /**

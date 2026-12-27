@@ -66,6 +66,49 @@ test('an invalid config.yml is named once, and status fails', async () => {
   }
 });
 
+test('a questions file that is not there is named', async () => {
+  const cwd = folder();
+  const options = ['--out', 'results', '--model', 'haiku', '--max-usd', '1'];
+  const { code, err } = await cli(['measure', 'absent.yml', ...options], cwd);
+  assert.equal(code, 1);
+  assert.ok(err.includes(`config.invalid: Cannot read ${join(cwd, 'absent.yml')}.`), err);
+  assert.match(err, /^hint: Check that the file exists/m);
+});
+
+test('a graph published under an old address is rebuilt, not pulled', async () => {
+  const renamedUrl = 'https://example.invalid/acme/after.git';
+  const projects = { app: { url: renamedUrl, branch: 'main' } };
+  const store = await newStore({ ...CONFIG, projects });
+  await writeUserConfig({ version: 1, stores: { 'example.invalid/acme': store } });
+  const build = async (url: string) => {
+    const found = await currentProject(project(url));
+    assert.ok(found);
+    const settings = { engine: 'graphify', model: 'none' as const, exclude: [] };
+    const source = { id: found.id, root: found.root, ref: 'main' };
+    return { root: found.root, bundle: await buildGraph(source, settings, fakeEngine()) };
+  };
+  const old = await build('https://example.invalid/acme/before.git');
+  await publishGraph(await openGitStore(store), 'app', old.bundle);
+  const renamed = await build(renamedUrl);
+
+  const status = await cli(['status'], renamed.root);
+  assert.equal(status.code, 3, status.out + status.err);
+  assert.match(status.out, /^graph: none here; run sharedgraph build$/m);
+  assert.match(status.out, /old address example\.invalid\/acme\/before; build and publish/);
+  assert.doesNotMatch(status.out, /sharedgraph pull/);
+  for (const argv of [['pull'], ['pull', '--dry-run']]) {
+    const pull = await cli(argv, renamed.root);
+    assert.equal(pull.code, 3, pull.out + pull.err);
+    assert.match(pull.err, /graph\.missing: .* old address example\.invalid\/acme\/before\./);
+  }
+
+  const published = await publishGraph(await openGitStore(store), 'app', renamed.bundle);
+  assert.equal(published.skipped, undefined);
+  assert.match(published.warnings.join(), /belonged to example\.invalid\/acme\/before/);
+  assert.equal((await cli(['pull'], renamed.root)).code, 0);
+  await writeUserConfig({ version: 1, stores: {} });
+});
+
 test('status with no graph names the one next step', async () => {
   const url = 'https://example.invalid/acme/app.git';
   const root = project(url);

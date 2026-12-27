@@ -5,8 +5,10 @@ import type { Command, CommandContext, CommandResult, PullOutcome } from '../../
 import { usage } from '../args.js';
 import { pullUnder } from '../under.js';
 import {
+  findEntry,
   findStore,
   notFoundHint,
+  oldAddress,
   requireEntry,
   requireProject,
   requireStore,
@@ -87,6 +89,8 @@ export const pull: Command = {
           `The published graph of ${name} cannot be read.`,
         );
       }
+      const { key } = published.meta.project;
+      if (key !== project.id.key) throw oldAddress(key);
       const { localGraph } = await import('../../sync/local.js');
       const { keepsBuild } = await import('../../sync/pull.js');
       const local = await localGraph(project.id);
@@ -106,7 +110,11 @@ export const pull: Command = {
       throw new SharedgraphError('graph.missing', missing.message, { hint: await notFoundHint() });
     }
     const graph = await pullGraph(project.id, { store });
-    if (!graph) throw missing;
+    if (!graph) {
+      const entry = findEntry(await store.readConfig(), project.id);
+      const key = entry && (await store.find(entry.name))?.meta?.project.key;
+      throw key && key !== project.id.key ? oldAddress(key) : missing;
+    }
     const { meta, updated, keptBuild = false } = graph;
     const commit = shortCommit(meta.commit);
     const line = keptBuild

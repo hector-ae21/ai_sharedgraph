@@ -11,7 +11,7 @@ const ATTEMPTS = 4;
  * Publishes a graph unless the store already has one of the same commit or of a
  * newer one: a commit that descends from it or, when the repository the bundle
  * was built from cannot decide that, one committed later. A graph in the store
- * that is corrupt is replaced.
+ * that is corrupt, or that belongs to another address of the project, is replaced.
  *
  * @param store - The store.
  * @param name - Name of the project inside the store.
@@ -45,6 +45,9 @@ export async function publishGraph(
         );
       }
       warnings.push('The graph in the store could not be read and was replaced.');
+    } else if (current?.meta && current.meta.project.key !== bundle.meta.project.key) {
+      const old = current.meta.project.key;
+      warnings.push(`The graph in the store belonged to ${old} and was replaced.`);
     } else if (current?.meta && !options.force) {
       const skipped =
         current.meta.commit === bundle.meta.commit

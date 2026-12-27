@@ -15,9 +15,18 @@ import type { PinnedProject, Question } from './types.js';
  * @throws {@link SharedgraphError} `config.invalid`.
  */
 export async function readQuestions(file: string): Promise<Question[]> {
+  let source: string;
+  try {
+    source = await readFile(file, 'utf8');
+  } catch (error) {
+    throw new SharedgraphError('config.invalid', `Cannot read ${file}.`, {
+      hint: 'Check that the file exists and can be read.',
+      cause: error,
+    });
+  }
   let data: unknown;
   try {
-    data = parse(await readFile(file, 'utf8'));
+    data = parse(source);
   } catch (error) {
     throw invalid('the file cannot be read as YAML', error);
   }

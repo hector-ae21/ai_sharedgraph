@@ -105,6 +105,7 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
             'The published graph cannot be read.',
           );
         }
+        if (graph.meta.project.key !== project.id.key) return { ...base, state: 'no-graph' };
         const { localGraph } = await import('../sync/local.js');
         const { keepsBuild } = await import('../sync/pull.js');
         const local = await localGraph(project.id);
