@@ -1,0 +1,74 @@
+import type { CallAnswer, GraphState, PathAnswer, SymbolRef } from './types.js';
+
+/**
+ * An answer as short text, one line for each result.
+ *
+ * @param answer - The answer of `callers`, `calls` or `path`.
+ * @returns The lines joined with line feeds.
+ */
+export function printAnswer(answer: CallAnswer | PathAnswer): string {
+  return (answer.kind === 'path' ? printPath(answer) : printCalls(answer)).join('\n');
+}
+
+function printCalls(answer: CallAnswer): string[] {
+  const { kind, query, targets, results, unresolved, omitted } = answer;
+  if (!answer.found) {
+    return [
+      `${query}: not in the graph (${state(answer.graph)}). Search the files for it instead.`,
+    ];
+  }
+  const lines = [`${kind} of ${query} (${state(answer.graph)})`];
+  targets.forEach((target, index) => {
+    if (targets.length > 1) lines.push(`# ${label(target)} ${target.file}:${target.line}`);
+    for (const result of results.filter((item) => item.target === index)) {
+      const place =
+        kind === 'callers'
+          ? `${result.at.file}:${result.at.line}`
+          : `${result.file}:${result.line} (called at ${result.at.file}:${result.at.line})`;
+      const depth = result.depth > 1 || result.via ? `${result.depth} ` : '';
+      const via = result.via ? ` via ${result.via}` : '';
+      lines.push(`${depth}${label(result)} ${place}${via}`);
+    }
+  });
+  for (const call of unresolved) {
+    lines.push(`unresolved: ${call.callee} in ${call.name} ${call.file}:${call.line}`);
+  }
+  if (omitted.targets) lines.push(`${omitted.targets} more definitions left out; use name@file.`);
+  if (omitted.results) lines.push(`${omitted.results} more results left out; raise --limit.`);
+  if (omitted.unresolved) lines.push(`${omitted.unresolved} more unresolved calls left out.`);
+  if (omitted.files) lines.push(`${omitted.files} files that mention the name were not read.`);
+  if (answer.truncated) lines.push('The search stopped at its bound; the answer is partial.');
+  const total = results.length + omitted.results;
+  const tests = answer.testsLeftOut ? ', tests left out' : '';
+  lines.push(`= ${total} results${tests}`);
+  return lines;
+}
+
+function printPath(answer: PathAnswer): string[] {
+  if (answer.missing.length) {
+    return [`${answer.missing.join(', ')}: not in the graph. Search the files instead.`];
+  }
+  const partial = answer.truncated ? ' The search stopped at its bound.' : '';
+  if (!answer.found) {
+    return [
+      `no call path from ${answer.from} to ${answer.to} (${state(answer.graph)}).${partial} Search the files instead.`,
+    ];
+  }
+  return [
+    `path from ${answer.from} to ${answer.to} (${state(answer.graph)})`,
+    ...answer.steps.map((step, index) => {
+      const called = step.at ? ` (called at ${step.at.file}:${step.at.line})` : '';
+      return `${index ? '-> ' : ''}${label(step)} ${step.file}:${step.line}${called}`;
+    }),
+  ];
+}
+
+function label(symbol: SymbolRef): string {
+  return symbol.owner ? `${symbol.owner}.${symbol.name}` : symbol.name;
+}
+
+function state(graph: GraphState): string {
+  const behind = graph.behind === null ? 'commit not in this checkout' : `${graph.behind} behind`;
+  const changed = graph.changedFiles ? `, changed files read as text: ${graph.changedFiles}` : '';
+  return `graph ${graph.commit.slice(0, 10)}, ${behind}${changed}`;
+}
