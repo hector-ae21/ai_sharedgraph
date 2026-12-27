@@ -1,5 +1,5 @@
 /** Which models may receive the content of a project. `none` means local analysis only. */
-export type ModelPolicy = 'none' | 'local' | 'gemini' | 'claude';
+export type ModelPolicy = 'none' | 'gemini';
 
 /** One project listed in a store. */
 export interface ProjectEntry {

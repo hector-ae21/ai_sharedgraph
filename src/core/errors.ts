@@ -20,6 +20,20 @@ export class SharedgraphError extends Error {
   }
 }
 
+const PATH_TOO_LONG = /WinError 206|ENAMETOOLONG|File ?name too long/i;
+
+/**
+ * What to do when a program failed because a path was too long for it.
+ *
+ * @param detail - What the program said.
+ * @returns The options of the error with the hint, or `undefined` for another failure.
+ */
+export function longPathHint(detail: string): { hint: string } | undefined {
+  return PATH_TOO_LONG.test(detail)
+    ? { hint: 'A path is too long. Set SHAREDGRAPH_HOME to a shorter folder.' }
+    : undefined;
+}
+
 /**
  * The exit code of a command that failed with `error`.
  *

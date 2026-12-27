@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SharedgraphError } from '../core/errors.js';
 import { run } from '../core/exec.js';
@@ -12,7 +12,15 @@ const MARKETPLACE = 'sharedgraph';
 const SOURCE = 'hector-ae21/sharedgraph';
 const PLUGIN = 'sharedgraph@sharedgraph';
 const TIMEOUT_MS = 120_000;
-const ADDED = 'claude-marketplace';
+const INSTALLED = 'claude-setup.json';
+
+type Part = 'marketplace' | 'plugin';
+
+interface Step {
+  line: string;
+  args: string[];
+  part: Part;
+}
 
 /**
  * Claude Code, where Sharedgraph is installed as a plugin of this repository's
@@ -29,7 +37,7 @@ export function claudeCode(): AgentTarget {
     async install({ dryRun }) {
       const claude = findExecutable('claude');
       if (!claude) return [];
-      const steps: { line: string; args: string[] }[] = [];
+      const steps: Step[] = [];
       const registered = await marketplace(claude);
       if (registered && !isOurs(registered)) {
         throw new SharedgraphError(
@@ -42,49 +50,66 @@ export function claudeCode(): AgentTarget {
       }
       if (!registered) {
         steps.push({
+          part: 'marketplace',
           line: `Add the plugin marketplace ${SOURCE}`,
           args: ['plugin', 'marketplace', 'add', SOURCE],
         });
       }
       if (!(await listed(claude, ['plugin', 'list'], 'id', PLUGIN))) {
-        steps.push({ line: `Install the plugin ${PLUGIN}`, args: ['plugin', 'install', PLUGIN] });
+        const args = ['plugin', 'install', PLUGIN];
+        steps.push({ part: 'plugin', line: `Install the plugin ${PLUGIN}`, args });
       }
-      const changes = await apply(claude, steps, dryRun);
-      if (!registered && !dryRun) await noteAdded();
-      return changes;
+      return apply(claude, steps, dryRun, true);
     },
     async uninstall({ dryRun }) {
       const claude = findExecutable('claude');
-      if (!claude) return [];
-      const steps: { line: string; args: string[] }[] = [];
-      if (await listed(claude, ['plugin', 'list'], 'id', PLUGIN)) {
-        steps.push({
-          line: `Uninstall the plugin ${PLUGIN}`,
-          args: ['plugin', 'uninstall', PLUGIN],
-        });
+      if (!claude) return { changes: [], left: [] };
+      const mine = await installedBySetup();
+      const steps: Step[] = [];
+      const left: string[] = [];
+      const leave = (what: string, why: string, args: string[]): void => {
+        left.push(`Left ${what}: ${why}. To remove it: claude ${args.join(' ')}`);
+      };
+      const plugin = await listed(claude, ['plugin', 'list'], 'id', PLUGIN);
+      if (plugin) {
+        const args = ['plugin', 'uninstall', PLUGIN];
+        if (mine.has('plugin')) {
+          steps.push({ part: 'plugin', line: `Uninstall the plugin ${PLUGIN}`, args });
+        } else leave(`the plugin ${PLUGIN}`, 'setup did not install it', args);
       }
       const registered = await marketplace(claude);
-      const added = registered && isOurs(registered) && (await wasAdded());
-      if (added) {
-        steps.push({
-          line: `Remove the plugin marketplace ${MARKETPLACE}`,
-          args: ['plugin', 'marketplace', 'remove', MARKETPLACE],
-        });
+      if (registered) {
+        const what = `the plugin marketplace ${MARKETPLACE}`;
+        const args = ['plugin', 'marketplace', 'remove', MARKETPLACE];
+        if (!isOurs(registered) || !mine.has('marketplace')) {
+          leave(what, 'setup did not add it', args);
+        } else if (plugin && !mine.has('plugin')) {
+          leave(what, 'removing it would remove the plugin', args);
+        } else {
+          steps.push({ part: 'marketplace', line: `Remove ${what.slice(4)}`, args });
+        }
       }
-      const changes = await apply(claude, steps, dryRun);
-      if (added && !dryRun) await rm(join(home(), ADDED), { force: true });
-      return changes;
+      return { changes: await apply(claude, steps, dryRun, false), left };
     },
   };
 }
 
-async function noteAdded(): Promise<void> {
-  await mkdir(home(), PRIVATE_FOLDER);
-  await writeFile(join(home(), ADDED), `${SOURCE}\n`);
+/** The parts that setup installed and that are still noted. */
+async function installedBySetup(): Promise<Set<Part>> {
+  try {
+    const noted: unknown = JSON.parse(await readFile(join(home(), INSTALLED), 'utf8'));
+    return new Set(Array.isArray(noted) ? (noted as Part[]) : []);
+  } catch {
+    return new Set();
+  }
 }
 
-async function wasAdded(): Promise<boolean> {
-  return (await readFile(join(home(), ADDED), 'utf8').catch(() => '')).trim() === SOURCE;
+async function note(part: Part, installed: boolean): Promise<void> {
+  const parts = await installedBySetup();
+  if (installed) parts.add(part);
+  else parts.delete(part);
+  await mkdir(home(), PRIVATE_FOLDER);
+  await writeFile(join(home(), INSTALLED), `${JSON.stringify([...parts])}\n`);
 }
 
 async function marketplace(claude: Executable): Promise<Record<string, unknown> | undefined> {
@@ -107,11 +132,15 @@ function isOurs(entry: Record<string, unknown>): boolean {
 
 async function apply(
   claude: Executable,
-  steps: { line: string; args: string[] }[],
+  steps: Step[],
   dryRun: boolean,
+  installing: boolean,
 ): Promise<string[]> {
   if (!dryRun) {
-    for (const step of steps) await invoke(claude, step.args);
+    for (const step of steps) {
+      await invoke(claude, step.args);
+      await note(step.part, installing);
+    }
   }
   return steps.map((step) => step.line);
 }

@@ -42,17 +42,23 @@ test('setup stops at a marketplace of another repository with the same name', as
   assert.deepEqual(ran(), []);
 });
 
-test('uninstall removes the marketplace only when setup added it', async () => {
+test('uninstall removes only what setup installed', async () => {
   rmSync(home(), { recursive: true, force: true });
   const agent = getAgent('claude-code');
   set([OURS], [{ id: 'sharedgraph@sharedgraph' }]);
-  await agent.uninstall({ dryRun: false });
-  assert.deepEqual(ran(), ['plugin uninstall sharedgraph@sharedgraph']);
+  const kept = await agent.uninstall({ dryRun: false });
+  assert.deepEqual(ran(), []);
+  assert.deepEqual(kept.changes, []);
+  assert.match(kept.left.join('\n'), /claude plugin uninstall sharedgraph@sharedgraph/);
+  assert.match(kept.left.join('\n'), /claude plugin marketplace remove sharedgraph/);
   set([]);
   await agent.install({ dryRun: false });
-  set([OURS]);
+  set([OURS], [{ id: 'sharedgraph@sharedgraph' }]);
   await agent.uninstall({ dryRun: false });
-  assert.deepEqual(ran(), ['plugin marketplace remove sharedgraph']);
+  assert.deepEqual(ran(), [
+    'plugin uninstall sharedgraph@sharedgraph',
+    'plugin marketplace remove sharedgraph',
+  ]);
 });
 
 test('the home folder is private to its user', { skip: process.platform === 'win32' }, async () => {

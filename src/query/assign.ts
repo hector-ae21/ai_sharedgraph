@@ -8,10 +8,10 @@ import type { Definition, Language } from './types.js';
 export type Receiver =
   | { kind: 'bare' }
   | { kind: 'construct' }
-  | { kind: 'unknown' }
+  | { kind: 'unknown'; producer?: string }
   | { kind: 'self' }
   | { kind: 'parent' }
-  | { kind: 'type' | 'value'; name: string };
+  | { kind: 'type' | 'value'; name: string; member?: boolean };
 
 /** A call written in a file. */
 export interface CallSite {

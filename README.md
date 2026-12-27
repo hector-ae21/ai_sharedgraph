@@ -109,8 +109,8 @@ projects:
     branch: main
 ```
 
-`model` is `none`, `local`, `gemini` or `claude`. Anything other than `none` makes `build`
-show what would be sent and ask before it sends it.
+`model` is `none` or `gemini`. With `gemini`, `build`
+shows what would be sent and asks before it sends it.
 
 Each computer keeps its own data in `~/.sharedgraph`, or in `SHAREDGRAPH_HOME`. The store of a
 project is the repository `graphs` of its owner, looked up from its group to the top group.

@@ -4,7 +4,7 @@ import { createInterface } from 'node:readline/promises';
 import { exitCodeFor, SharedgraphError } from '../core/errors.js';
 import { withSnapshot } from '../core/snapshot.js';
 import { clean, redact } from '../core/text.js';
-import type { Command, ErrorCode, Terminal } from '../types/index.js';
+import type { Command, ErrorCode, OptionSpec, Terminal } from '../types/index.js';
 import { parseArgs, usage } from './args.js';
 import { commands } from './commands/index.js';
 
@@ -78,6 +78,7 @@ function findCommand(argv: string[]): { command: Command; rest: string[] } | nul
 }
 
 const HIDDEN = /[\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+const JSON_OPTION: OptionSpec = { type: 'boolean', help: 'Print the answer as JSON' };
 
 /**
  * Takes every `-C <folder>` out of the arguments. Each one is relative to the
@@ -142,6 +143,25 @@ function help(): string[] {
   ];
 }
 
+function optionHelp({ options, example }: Command): string[] {
+  const rows = Object.entries({
+    ...options,
+    json: JSON_OPTION,
+  }).map(([name, { value, help: text }]) => [
+    value === undefined ? `--${name}` : `--${name} ${value}`,
+    text ?? '',
+  ]);
+  const width = Math.max(...rows.map(([option = '']) => option.length));
+  return [
+    '',
+    'Options:',
+    ...rows.map(([option = '', text = '']) => `  ${option.padEnd(width)}  ${text}`),
+    '',
+    'Example:',
+    `  ${example}`,
+  ];
+}
+
 function report(error: unknown, terminal: Terminal): void {
   const one = (text: string): string => redact(clean(text));
   if (error instanceof SharedgraphError) {
@@ -194,6 +214,7 @@ export async function main(
     if (args.flags.has('help')) {
       terminal.out(`Usage: sharedgraph ${command.usage}`);
       terminal.out(command.summary);
+      for (const line of optionHelp(command)) terminal.out(line);
       return 0;
     }
     const [least, most] = command.positionals;

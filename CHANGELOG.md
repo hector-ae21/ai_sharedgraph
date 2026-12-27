@@ -21,3 +21,5 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   folder.
 - A Claude Code plugin with a session start hook and a skill.
 - JSON Schemas for `sharedgraph.yml` and `meta.json`.
+- Projects and stores are treated as untrusted: their content runs no program and cannot pass
+  for output of the tool.

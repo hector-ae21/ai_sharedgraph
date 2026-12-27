@@ -1,6 +1,6 @@
 import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
-import { clean } from '../../core/text.js';
+import { clean, plural } from '../../core/text.js';
 import type { Command, CommandContext, ModelPolicy, ProjectContext } from '../../types/index.js';
 import { rememberBuild } from '../built.js';
 import {
@@ -39,8 +39,12 @@ export const build: Command = {
   name: 'build',
   usage: 'build [path] [--yes] [--dry-run]',
   summary: 'Build the graph of the current commit on this computer',
-  options: { yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+  options: {
+    yes: { type: 'boolean', help: 'Agree to send files to a model without being asked' },
+    'dry-run': { type: 'boolean', help: 'Show what would be built and build nothing' },
+  },
   positionals: [0, 1],
+  example: 'sharedgraph build',
   async run(context) {
     const project = await requireProject(context, context.args.positionals[0]);
     const store = await findStore(project);
@@ -58,7 +62,7 @@ export const build: Command = {
         [
           `project: ${project.id.key} at ${shortCommit(project.head)}`,
           `engine: ${settings.engine}, model: ${settings.model}`,
-          `committed files: ${size.files} (${size.bytes} bytes), minus: ${excluded}`,
+          `committed files: ${size.files} (${plural(size.bytes, 'byte')}), minus: ${excluded}`,
           settings.model === 'none'
             ? 'Nothing is sent to a model.'
             : `The content of these files may be sent to the ${settings.model} model.`,
@@ -80,7 +84,7 @@ export const build: Command = {
     return {
       data: { dryRun, plan, meta, dir },
       lines: [
-        `Built the graph of ${shortCommit(meta.commit)}: ${meta.counts.nodes} nodes, ${meta.counts.edges} edges`,
+        `Built the graph of ${shortCommit(meta.commit)}: ${plural(meta.counts.nodes, 'node')}, ${plural(meta.counts.edges, 'edge')}`,
       ],
     };
   },

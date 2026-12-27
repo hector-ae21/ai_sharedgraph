@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { SharedgraphError } from '../core/errors.js';
+import { longPathHint, SharedgraphError } from '../core/errors.js';
+import { MODEL_POLICIES } from '../core/config.js';
 import { run } from '../core/exec.js';
 import { home } from '../core/paths.js';
 import { clean, redact } from '../core/text.js';
@@ -49,10 +50,10 @@ export function createGraphifyEngine(
   };
 
   const build = async (request: BuildRequest): Promise<BuildResult> => {
-    if (request.model !== 'none' && request.model !== 'gemini') {
+    if (!MODEL_POLICIES.includes(request.model)) {
       throw new SharedgraphError(
         'model.denied',
-        `The model policy "${request.model}" is not supported by graphify yet.`,
+        `The model policy "${clean(String(request.model))}" is not supported by graphify yet.`,
         { hint: 'Set the model of this project to none or gemini.' },
       );
     }
@@ -156,10 +157,9 @@ async function count(graphFile: string): Promise<{ nodes: number; edges: number 
 }
 
 function failed(detail: string): SharedgraphError {
-  const tooLong = /WinError 206|ENAMETOOLONG|File name too long/i.test(detail);
   return new SharedgraphError(
     'engine.failed',
     `graphify failed: ${redact(clean(detail.trim())).slice(-1500)}`,
-    tooLong ? { hint: 'A path is too long. Set SHAREDGRAPH_HOME to a shorter folder.' } : undefined,
+    longPathHint(detail),
   );
 }

@@ -45,7 +45,7 @@
         "version": { "type": "string", "pattern": "^[\\w.+-]{1,64}$" }
       }
     },
-    "model": { "enum": ["none", "local", "gemini", "claude"] },
+    "model": { "enum": ["none", "gemini"] },
     "files": {
       "type": "array",
       "items": {

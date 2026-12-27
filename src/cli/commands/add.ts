@@ -32,12 +32,26 @@ export const add: Command = {
   usage: 'add <repo-url> [--branch <name>] [--model <policy>] [--exclude <pattern>] [--dry-run]',
   summary: 'List a project in its store',
   options: {
-    branch: { type: 'string' },
-    model: { type: 'string' },
-    exclude: { type: 'string', multiple: true },
-    'dry-run': { type: 'boolean' },
+    branch: {
+      type: 'string',
+      value: '<name>',
+      help: 'Branch whose graph the store keeps (default: the remote default)',
+    },
+    model: {
+      type: 'string',
+      value: '<policy>',
+      help: 'What may be sent to a model: none or gemini',
+    },
+    exclude: {
+      type: 'string',
+      multiple: true,
+      value: '<pattern>',
+      help: 'Files to leave out of the graph; may be repeated',
+    },
+    'dry-run': { type: 'boolean', help: 'Show what would be listed and change nothing' },
   },
   positionals: [1, 1],
+  example: 'sharedgraph add https://github.com/acme/app.git --branch main',
   async run({ args }) {
     const url = withoutCredentials(args.positionals[0] as string);
     const id = parseRemote(url);

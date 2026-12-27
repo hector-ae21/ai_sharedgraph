@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import type { RunOptions, RunResult } from '../types/index.js';
-import { SharedgraphError } from './errors.js';
+import { longPathHint, SharedgraphError } from './errors.js';
 import { findExecutable } from './executable.js';
 import type { Executable } from './executable.js';
 import { clean, redact } from './text.js';
@@ -128,13 +128,17 @@ export async function git(args: string[], options: RunOptions = {}): Promise<str
     throw new SharedgraphError(
       'git.failed',
       `git ${name} could not run: ${readable(error instanceof Error ? error.message : String(error))}`,
-      { hint: 'Check that Git is installed and on PATH.', cause: error },
+      {
+        ...(longPathHint(String(error)) ?? { hint: 'Check that Git is installed and on PATH.' }),
+        cause: error,
+      },
     );
   }
   if (result.code !== 0) {
     throw new SharedgraphError(
       'git.failed',
       `git ${name} failed (exit ${result.code}): ${readable(result.stderr)}`,
+      longPathHint(result.stderr),
     );
   }
   return result.stdout.toString('utf8').trim();

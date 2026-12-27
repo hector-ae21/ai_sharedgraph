@@ -1,3 +1,4 @@
+import { plural } from '../core/text.js';
 import type { CallAnswer, GraphState, PathAnswer, SymbolRef } from './types.js';
 
 const USUAL_PATH = /^[\p{L}\p{M}\p{N}_.@+\-/\\()[\]{}$~#=,!%&^]+$/u;
@@ -48,14 +49,28 @@ function printCalls(answer: CallAnswer): string[] {
   for (const call of unresolved) {
     lines.push(`unresolved: ${call.callee} in ${call.name} ${shown(call.file)}:${call.line}`);
   }
-  if (omitted.targets) lines.push(`${omitted.targets} more definitions left out; use name@file.`);
-  if (omitted.results) lines.push(`${omitted.results} more results left out; raise --limit.`);
-  if (omitted.unresolved) lines.push(`${omitted.unresolved} more unresolved calls left out.`);
-  if (omitted.files) lines.push(`${omitted.files} files that mention the name were not read.`);
+  if (omitted.targets) {
+    const left = plural(omitted.targets, 'more definition');
+    lines.push(`${left} left out; use name@file.`);
+  }
+  if (omitted.results) {
+    lines.push(`${plural(omitted.results, 'more result')} left out; raise --limit.`);
+  }
+  if (omitted.unresolved) {
+    lines.push(`${plural(omitted.unresolved, 'more unresolved call')} left out.`);
+  }
+  if (omitted.files) {
+    const skipped = plural(
+      omitted.files,
+      'file that mentions the name was',
+      'files that mention the name were',
+    );
+    lines.push(`${skipped} not read.`);
+  }
   if (answer.truncated) lines.push('The search stopped at its bound; the answer is partial.');
   const total = results.length + omitted.results;
   const tests = answer.testsLeftOut ? ', tests left out' : '';
-  lines.push(`= ${total} results${tests}`);
+  lines.push(`= ${plural(total, 'result')}${tests}`);
   return lines;
 }
 

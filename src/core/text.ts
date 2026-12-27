@@ -34,6 +34,18 @@ function withoutQuery(word: string): string {
 }
 
 /**
+ * A count with its noun, singular for one.
+ *
+ * @param count - How many.
+ * @param one - The words for one.
+ * @param many - The words for any other count, with an `s` added by default.
+ * @returns The count and the words.
+ */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
  * Makes a text stand for itself inside a regular expression.
  *
  * @param value - The text.

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { SharedgraphError } from '../../core/errors.js';
+import { plural } from '../../core/text.js';
 import type { Command, CommandContext, CommandResult, PullOutcome } from '../../types/index.js';
 import { usage } from '../args.js';
 import { pullUnder } from '../under.js';
@@ -40,7 +41,7 @@ async function pullAll(
     ? `${count('available')} to fetch`
     : `${count('updated')} updated, ${count('current')} up to date`;
   lines.push(
-    `${projects.length} projects: ${fetched}, ${count('no-graph')} without a graph, ${count('failed')} failed`,
+    `${plural(projects.length, 'project')}: ${fetched}, ${count('no-graph')} without a graph, ${count('failed')} failed`,
   );
   return {
     data: { dryRun, under, projects },
@@ -53,8 +54,16 @@ export const pull: Command = {
   name: 'pull',
   usage: 'pull [path | --under <folder>] [--dry-run]',
   summary: 'Fetch the published graph of one project, or of all below a folder',
-  options: { under: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+  options: {
+    under: {
+      type: 'string',
+      value: '<folder>',
+      help: 'Fetch for every known project below this folder',
+    },
+    'dry-run': { type: 'boolean', help: 'Show what would be fetched and change nothing' },
+  },
   positionals: [0, 1],
+  example: 'sharedgraph pull --under ~/code',
   async run(context) {
     const under = context.args.values.get('under')?.[0];
     if (under !== undefined) {

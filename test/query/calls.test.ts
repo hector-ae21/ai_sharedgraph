@@ -68,7 +68,7 @@ test('the text answer has one line for each result and says how many were left o
   const text = printAnswer(answer).split('\n');
   assert.match(text[0] as string, /^callers of batchSize \(graph [0-9a-f]{10}, 0 behind\)$/);
   assert.equal(text[1], 'createMany src/write.ts:5');
-  assert.match(text[2] as string, /^1 more results left out/);
+  assert.match(text[2] as string, /^1 more result left out/);
 });
 
 test('files changed since the graph are read from the text and the answer says how far behind', async () => {

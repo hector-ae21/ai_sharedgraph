@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import type { run } from '../../src/core/exec.js';
+import type { ModelPolicy } from '../../src/types/index.js';
 import { getEngine } from '../../src/engines/index.js';
 import { createGraphifyEngine } from '../../src/engines/graphify.js';
 import { buildGraph } from '../../src/sync/build.js';
@@ -24,10 +25,10 @@ function fake(version = '0.9.134') {
   return { calls, engine: createGraphifyEngine({ exec }) };
 }
 
-const request = (model: 'none' | 'gemini' | 'claude' | 'local') => ({
+const request = (model: string) => ({
   source: folder(),
   output: folder(),
-  model,
+  model: model as ModelPolicy,
   exclude: ['*.svg', 'dist/**'],
 });
 

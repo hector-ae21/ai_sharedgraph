@@ -18,8 +18,9 @@ export const init: Command = {
   name: 'init',
   usage: 'init <store-url> [--dry-run]',
   summary: 'Create a store in an empty repository, or start using one',
-  options: { 'dry-run': { type: 'boolean' } },
+  options: { 'dry-run': { type: 'boolean', help: 'Check the repository and change nothing' } },
   positionals: [1, 1],
+  example: 'sharedgraph init git@github.com:acme/graphs.git',
   async run({ args }) {
     const url = args.positionals[0] as string;
     const problem = urlProblem(url);

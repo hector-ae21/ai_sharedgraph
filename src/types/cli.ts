@@ -16,6 +16,10 @@ export interface OptionSpec {
   type: 'boolean' | 'string';
   /** Whether it may be given more than once. */
   multiple?: boolean;
+  /** What stands for its value in the help, as `<name>`. */
+  value?: string;
+  /** One line of the help that says what it does. */
+  help?: string;
 }
 
 /** The parsed arguments of a command. */
@@ -60,6 +64,8 @@ export interface Command {
   options: Record<string, OptionSpec>;
   /** Smallest and largest number of positional arguments. */
   positionals: [number, number];
+  /** One command line that uses it, shown in its help. */
+  example: string;
   /** Runs it. */
   run(context: CommandContext): Promise<CommandResult>;
 }

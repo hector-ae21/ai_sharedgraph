@@ -1,9 +1,10 @@
 import { readUserConfig } from '../../core/config.js';
+import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
 import { home } from '../../core/paths.js';
 import { currentProject } from '../../core/project.js';
 import { rememberRoot } from '../../core/roots.js';
-import { clean, redact } from '../../core/text.js';
+import { clean, plural, redact } from '../../core/text.js';
 import type { Command } from '../../types/index.js';
 
 interface Check {
@@ -18,6 +19,7 @@ export const doctor: Command = {
   summary: 'Check what Sharedgraph needs on this computer and for this project',
   options: {},
   positionals: [0, 0],
+  example: 'sharedgraph doctor',
   async run({ cwd }) {
     const checks: Check[] = [];
     const check = async (name: string, task: () => Promise<Omit<Check, 'name'>>): Promise<void> => {
@@ -33,11 +35,19 @@ export const doctor: Command = {
 
     await check('node', async () => ok(process.versions.node));
     await check('git', async () => ok(await git(['--version'])));
+    let configured = true;
     await check('config', async () => {
-      const config = await readUserConfig();
-      return ok(`${home()} (${Object.keys(config.stores).length} stores)`);
+      try {
+        const config = await readUserConfig();
+        return ok(`${home()} (${plural(Object.keys(config.stores).length, 'store')})`);
+      } catch (error) {
+        configured = !(error instanceof SharedgraphError && error.code === 'config.invalid');
+        throw error;
+      }
     });
-    await check('engine', async () => {
+    const needsConfig: typeof check = async (name, task) =>
+      check(name, configured ? task : async () => warn('not checked until config.yml is fixed'));
+    await needsConfig('engine', async () => {
       const { getEngine } = await import('../../engines/index.js');
       const engine = await getEngine('graphify');
       const found = await engine.detect();
@@ -57,13 +67,13 @@ export const doctor: Command = {
     } else {
       await rememberRoot(project.id, project.root);
       checks.push({ name: 'project', state: 'ok', detail: project.id.key });
-      await check('store', async () => {
+      await needsConfig('store', async () => {
         const { NOT_FOUND_HINT, resolveStore } = await import('../../storage/resolve.js');
         const store = await resolveStore(project.id, { remote: project.remote });
         if (!store) return warn(`no store was found. ${NOT_FOUND_HINT}`);
         const graphs = await store.list();
         const broken = graphs.filter(({ meta }) => !meta).map((graph) => graph.project);
-        const detail = `${store.url} (${graphs.length} graphs)`;
+        const detail = `${store.url} (${plural(graphs.length, 'graph')})`;
         return broken.length ? warn(`${detail}; cannot read ${broken.join(', ')}`) : ok(detail);
       });
       await check('graph', async () => {

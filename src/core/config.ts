@@ -8,7 +8,7 @@ import { PRIVATE_FOLDER, home } from './paths.js';
 import { clean } from './text.js';
 
 /** Model policies, from the most to the least private. */
-export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'local', 'gemini', 'claude'];
+export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'gemini'];
 
 /** Files a new store leaves out of every graph. */
 export const DEFAULT_EXCLUDE: readonly string[] = [

@@ -5,6 +5,12 @@ import { SOURCE_PATHSPECS, languageOf, maskSource, testRanges } from './source.j
 import type { Language } from './types.js';
 
 const MAX_FILE = 2 * 1024 * 1024;
+const READ_AT_ONCE = 64;
+const MAX_READ_AHEAD = 8_000;
+const BINARY_PROBE = 8_000;
+const SOURCE_FILE = new RegExp(
+  `\\.(?:${SOURCE_PATHSPECS.map((spec) => spec.slice(2)).join('|')})$`,
+);
 
 /** A source file of the project. */
 export interface SourceFile {
@@ -29,6 +35,10 @@ export interface Drift {
 /** Read access to the working tree of a project. */
 export class Repository {
   private readonly files = new Map<string, Promise<SourceFile | null>>();
+  private readonly contents = new Map<string, Promise<Buffer | null>>();
+  private readonly folded = new Map<string, string>();
+  private early: { names: string[]; files: Promise<string[]> } | undefined;
+  private everything: Promise<string[]> | undefined;
 
   private constructor(
     private readonly root: string,
@@ -43,41 +53,35 @@ export class Repository {
    *
    * @param root - Root of the working tree.
    * @param commit - Commit of the graph.
+   * @param names - Names that will be searched for, looked up meanwhile.
    * @returns The repository.
    */
-  static async open(root: string, commit: string): Promise<Repository> {
-    const known =
-      /^[0-9a-f]{7,64}$/i.test(commit) &&
-      (await runGit(['cat-file', '-e', `${commit}^{commit}`], { cwd: root })).code === 0;
-    const [tracked, untracked, diff] = await Promise.all([
-      paths(root, ['ls-files', '-z', '--cached']),
-      paths(root, ['ls-files', '-z', '--others', '--exclude-standard']),
-      withoutFilters(root).then((env) =>
-        paths(
-          root,
-          [
-            'diff',
-            '--name-only',
-            '--no-renames',
-            '--no-ext-diff',
-            '--no-textconv',
-            '-z',
-            known ? commit : 'HEAD',
-            '--',
-          ],
-          env,
-        ),
-      ),
+  static async open(root: string, commit: string, names: string[] = []): Promise<Repository> {
+    const early = lowered(names);
+    const found = early.length ? grep(root, early) : null;
+    found?.catch(() => {});
+    const hex = /^[0-9a-f]{7,64}$/i.test(commit);
+    const filters = withoutFilters(root);
+    const difference = async (from: string): Promise<string[] | null> => {
+      const options = ['--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z'];
+      const env = await filters;
+      const result = await runGit(['diff', ...options, from, '--'], { cwd: root, env });
+      return result.code === 0 ? split(result.stdout) : null;
+    };
+    const [listing, count, fromCommit] = await Promise.all([
+      paths(root, ['ls-files', '-z', '-t', '--cached', '--others', '--exclude-standard']),
+      hex ? runGit(['rev-list', '--count', `${commit}^{commit}..HEAD`, '--'], { cwd: root }) : null,
+      hex ? difference(commit) : null,
     ]);
-    let behind: number | null = null;
-    if (known) {
-      const count = await runGit(['rev-list', '--count', `${commit}..HEAD`], { cwd: root });
-      if (count.code === 0) behind = Number(count.stdout.toString('utf8').trim());
-    }
-    return new Repository(root, new Set([...tracked, ...untracked]), untracked, {
+    const behind = count?.code === 0 ? Number(count.stdout.toString('utf8').trim()) : null;
+    const diff = fromCommit ?? (await difference('HEAD')) ?? [];
+    const untracked = listing.filter((entry) => entry.startsWith('? ')).map(withoutTag);
+    const repository = new Repository(root, new Set(listing.map(withoutTag)), untracked, {
       behind,
       changed: new Set([...diff, ...untracked]),
     });
+    if (found) repository.early = { names: early, files: found };
+    return repository;
   }
 
   /**
@@ -88,6 +92,25 @@ export class Repository {
    */
   has(file: string): boolean {
     return this.listed.has(file);
+  }
+
+  /**
+   * The files Git tracks or lists as untracked.
+   *
+   * @returns Their paths.
+   */
+  tracked(): string[] {
+    return [...this.listed];
+  }
+
+  /**
+   * The content of a listed file that is not a link and not very large.
+   *
+   * @param file - Path relative to the root.
+   * @returns The text, or `null`.
+   */
+  async text(file: string): Promise<string | null> {
+    return this.listed.has(file) ? ((await this.content(file))?.toString('utf8') ?? null) : null;
   }
 
   /**
@@ -107,28 +130,78 @@ export class Repository {
   }
 
   /**
+   * Starts reading every tracked source file, so that a walk that searches for
+   * one set of names after another asks Git only once. Above a number of files
+   * that is left to Git.
+   */
+  readAhead(): void {
+    if (this.everything) return;
+    const sources = [...this.listed].filter(
+      (file) => !this.untracked.includes(file) && SOURCE_FILE.test(file),
+    );
+    if (sources.length > MAX_READ_AHEAD) return;
+    this.everything = this.readable(sources);
+  }
+
+  /**
    * The tracked source files that mention any of some names, and every untracked one.
    *
    * @param names - Names, searched as fixed text without regard to case.
    * @returns Their paths.
    */
   async search(names: string[]): Promise<string[]> {
-    if (names.length === 0) return [];
-    const patterns = names.flatMap((name) => ['-e', name]);
-    const result = await runGit(
-      ['grep', '-l', '-z', '-I', '-i', '-F', ...patterns, '--', ...SOURCE_PATHSPECS],
-      { cwd: this.root, timeoutMs: 20_000 },
-    );
-    const matched = result.code === 0 ? split(result.stdout) : [];
+    const wanted = lowered(names);
+    if (!wanted.length) return [];
+    const { early } = this;
+    let matched: string[];
+    if (early && sameNames(early.names, wanted)) matched = await early.files;
+    else if (this.everything) matched = await this.holding(await this.everything, wanted);
+    else matched = await grep(this.root, wanted);
     return [...matched, ...this.untracked.filter((file) => languageOf(file) !== null)];
+  }
+
+  /** Reads some files and gives those that can be read, in the order of Git. */
+  private async readable(files: string[]): Promise<string[]> {
+    const kept: string[] = [];
+    for (let start = 0; start < files.length; start += READ_AT_ONCE) {
+      const batch = files.slice(start, start + READ_AT_ONCE);
+      const contents = await Promise.all(batch.map((file) => this.content(file)));
+      kept.push(...batch.filter((_, index) => contents[index]));
+    }
+    return kept.sort(byBytes);
+  }
+
+  /** Those of some files, all read already, whose text has any of some names. */
+  private async holding(files: string[], names: string[]): Promise<string[]> {
+    const kept: string[] = [];
+    for (const file of files) {
+      const content = await this.content(file);
+      if (!content || content.subarray(0, BINARY_PROBE).includes(0)) continue;
+      let text = this.folded.get(file);
+      if (text === undefined) {
+        text = content.toString('utf8').toLowerCase();
+        this.folded.set(file, text);
+      }
+      if (names.some((name) => (text as string).includes(name))) kept.push(file);
+    }
+    return kept;
+  }
+
+  private content(file: string): Promise<Buffer | null> {
+    let cached = this.contents.get(file);
+    if (!cached) {
+      const path = join(this.root, file);
+      cached = readBounded(path, MAX_FILE, { followLinks: false }).catch(() => null);
+      this.contents.set(file, cached);
+    }
+    return cached;
   }
 
   private async load(file: string): Promise<SourceFile | null> {
     const language = languageOf(file);
     if (!language || !this.listed.has(file)) return null;
-    const path = join(this.root, file);
     try {
-      const content = await readBounded(path, MAX_FILE, { followLinks: false });
+      const content = await this.content(file);
       if (!content) return null;
       const text = content.toString('utf8');
       const lines = maskSource(text, language);
@@ -146,6 +219,33 @@ async function paths(
 ): Promise<string[]> {
   const result = await runGit(args, { cwd: root, ...(env ? { env } : {}) });
   return result.code === 0 ? split(result.stdout) : [];
+}
+
+/** The tracked source files that mention any of some names, in the order of Git. */
+async function grep(root: string, names: string[]): Promise<string[]> {
+  const patterns = names.flatMap((name) => ['-e', name]);
+  const result = await runGit(
+    ['grep', '-l', '-z', '-I', '-i', '-F', ...patterns, '--', ...SOURCE_PATHSPECS],
+    { cwd: root, timeoutMs: 20_000 },
+  );
+  return result.code === 0 ? split(result.stdout) : [];
+}
+
+function sameNames(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((name) => b.includes(name));
+}
+
+function lowered(names: string[]): string[] {
+  return [...new Set(names.map((name) => name.toLowerCase()))];
+}
+
+function withoutTag(entry: string): string {
+  return entry.slice(2);
+}
+
+/** The order Git lists paths in. */
+function byBytes(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
 function split(output: Buffer): string[] {

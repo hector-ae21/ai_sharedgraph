@@ -1,11 +1,19 @@
 import { SharedgraphError } from '../../core/errors.js';
 import type { Command, CommandContext, QueryContext } from '../../types/index.js';
+import type { Repository } from '../../query/repo.js';
 import { usage } from '../args.js';
 import { findStore, notFoundHint, requireProject } from '../shared.js';
 
 const DEFAULT_LIMIT = 30;
 
-async function queryContext(context: CommandContext): Promise<QueryContext> {
+/**
+ * The graph of the project of a command, and its checkout, read at the same
+ * time. The files that mention `name` are looked for meanwhile.
+ */
+async function queryContext(
+  context: CommandContext,
+  name?: string,
+): Promise<{ query: QueryContext; checkout: Promise<Repository> }> {
   const project = await requireProject(context);
   const { localGraph } = await import('../../sync/local.js');
   let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = await localGraph(project.id);
@@ -24,8 +32,16 @@ async function queryContext(context: CommandContext): Promise<QueryContext> {
       hint,
     });
   }
-  const { loadGraph } = await import('../../query/graph.js');
-  return { graph: await loadGraph(found.dir), meta: found.meta, project };
+  const [{ loadGraph }, { Repository }, { parseQuery }] = await Promise.all([
+    import('../../query/graph.js'),
+    import('../../query/repo.js'),
+    import('../../query/symbols.js'),
+  ]);
+  const searched = name === undefined ? '' : parseQuery(name).name;
+  const checkout = Repository.open(project.root, found.meta.commit, searched ? [searched] : []);
+  checkout.catch(() => {});
+  const graph = await loadGraph(found.dir);
+  return { query: { graph, meta: found.meta, project }, checkout };
 }
 
 function calls(name: 'callers' | 'calls', summary: string): Command {
@@ -33,21 +49,25 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
     name,
     usage: `${name} <name[@file]> [--deep] [--tests] [--limit <n>]`,
     summary,
-    options: { deep: { type: 'boolean' }, tests: { type: 'boolean' }, limit: { type: 'string' } },
+    options: {
+      deep: { type: 'boolean', help: 'Follow the calls further than one step' },
+      tests: { type: 'boolean', help: 'Count calls in tests too' },
+      limit: { type: 'string', value: '<n>', help: 'Most results to print (default: 30)' },
+    },
     positionals: [1, 1],
+    example: `sharedgraph ${name} parseConfig --deep`,
     async run(context) {
       const { args } = context;
       const limit = Number(args.values.get('limit')?.[0] ?? DEFAULT_LIMIT);
       if (!Number.isSafeInteger(limit) || limit < 1) {
         throw usage('--limit must be a whole number above zero.');
       }
-      const query = await queryContext(context);
+      const searched = name === 'callers' ? args.positionals[0] : undefined;
+      const { query, checkout } = await queryContext(context, searched);
       const module = await import('../../query/calls.js');
-      const answer = await module[name](query, args.positionals[0] as string, {
-        deep: args.flags.has('deep'),
-        tests: args.flags.has('tests'),
-        limit,
-      });
+      const options = { deep: args.flags.has('deep'), tests: args.flags.has('tests'), limit };
+      const target = args.positionals[0] as string;
+      const answer = await module[name](query, target, options, checkout);
       const { printAnswer } = await import('../../query/print.js');
       return { data: answer, lines: printAnswer(answer).split('\n') };
     },
@@ -64,11 +84,12 @@ export const path: Command = {
   summary: 'Show how one function reaches another',
   options: {},
   positionals: [2, 2],
+  example: 'sharedgraph path main parseConfig',
   async run(context) {
     const [from, to] = context.args.positionals as [string, string];
-    const query = await queryContext(context);
+    const { query, checkout } = await queryContext(context);
     const { callPath } = await import('../../query/path.js');
-    const answer = await callPath(query, from, to);
+    const answer = await callPath(query, from, to, checkout);
     const { printAnswer } = await import('../../query/print.js');
     return { data: answer, lines: printAnswer(answer).split('\n') };
   },

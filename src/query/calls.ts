@@ -1,5 +1,6 @@
 import { clean } from '../core/text.js';
 import type { CallOptions, QueryContext } from '../types/index.js';
+import type { Repository } from './repo.js';
 import { Search, toRef } from './search.js';
 import type { Link, Loose } from './search.js';
 import type { CallAnswer, CallResult, Definition, UnresolvedCall } from './types.js';
@@ -19,14 +20,16 @@ interface Pending {
  * @param context - The graph and the project.
  * @param query - `name`, `name@file`, `Type::method`, `new Type` and the like.
  * @param options - Depth, tests and number of results.
+ * @param opened - The checkout, when it is already being read.
  * @returns The callers, and the calls that could not be assigned.
  */
 export function callers(
   context: QueryContext,
   query: string,
   options: CallOptions,
+  opened?: Promise<Repository>,
 ): Promise<CallAnswer> {
-  return answer('callers', context, query, options);
+  return answer('callers', context, query, options, opened);
 }
 
 /**
@@ -41,8 +44,9 @@ export function calls(
   context: QueryContext,
   query: string,
   options: CallOptions,
+  opened?: Promise<Repository>,
 ): Promise<CallAnswer> {
-  return answer('calls', context, query, options);
+  return answer('calls', context, query, options, opened);
 }
 
 async function answer(
@@ -50,8 +54,9 @@ async function answer(
   context: QueryContext,
   query: string,
   options: CallOptions,
+  opened?: Promise<Repository>,
 ): Promise<CallAnswer> {
-  const search = await Search.create(context, options.tests);
+  const search = await Search.create(context, options.tests, opened);
   const matches = search.find(query);
   const targets = matches.slice(0, MAX_TARGETS);
   const results: CallResult[] = [];
@@ -86,6 +91,7 @@ async function answer(
   };
 
   const levels = options.deep ? DEEP_LEVELS : 1;
+  if (kind === 'callers' && options.deep) search.prepareWalk();
   for (let depth = 1; depth <= levels && frontier.length && !search.expired(); depth++) {
     const next: Pending[] = [];
     const room = Math.max(MAX_EXPANDED - expanded, 0);

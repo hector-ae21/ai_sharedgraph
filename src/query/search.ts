@@ -1,6 +1,8 @@
 import { clean } from '../core/text.js';
 import type { GraphEdge, QueryContext } from '../types/index.js';
 import { TypeIndex, assign } from './assign.js';
+import { Origins } from './foreign.js';
+import type { Foreignness } from './foreign.js';
 import type { CallSite, Receiver } from './assign.js';
 import { Repository } from './repo.js';
 import type { SourceFile } from './repo.js';
@@ -72,6 +74,7 @@ export class Search {
   private constructor(
     private readonly context: QueryContext,
     private readonly repository: Repository,
+    private readonly origins: Origins,
     private readonly tests: boolean,
   ) {}
 
@@ -82,9 +85,14 @@ export class Search {
    * @param tests - Whether tests count.
    * @returns The search.
    */
-  static async create(context: QueryContext, tests: boolean): Promise<Search> {
-    const repository = await Repository.open(context.project.root, context.meta.commit);
-    const search = new Search(context, repository, tests);
+  static async create(
+    context: QueryContext,
+    tests: boolean,
+    opened?: Promise<Repository>,
+  ): Promise<Search> {
+    const repository = await (opened ?? Repository.open(context.project.root, context.meta.commit));
+    const origins = await Origins.read(repository);
+    const search = new Search(context, repository, origins, tests);
     await search.index();
     return search;
   }
@@ -116,6 +124,14 @@ export class Search {
   }
 
   /**
+   * Gets ready for a walk up of several levels, which searches the text once
+   * for each.
+   */
+  prepareWalk(): void {
+    this.repository.readAhead();
+  }
+
+  /**
    * The calls that reach any of some definitions.
    *
    * @param targets - The definitions.
@@ -128,7 +144,13 @@ export class Search {
     for (const target of targets) {
       for (const edge of this.into.get(target.key) ?? []) {
         const link = await this.graphLink(edge, target);
-        if (link) keep(links, link);
+        if (!link) continue;
+        const { file, line } = link.at;
+        const foreign = await this.foreignAt(file, line, target);
+        if (!foreign) keep(links, link);
+        else if (foreign === 'produced') {
+          loose.push({ callee: target.name, from: link.from, file, line });
+        }
       }
     }
     const names = [...new Set(targets.map((target) => target.name))];
@@ -152,9 +174,11 @@ export class Search {
         for (const call of this.callsOnLine(source, row, lowered)) {
           if (this.graphSites.has(site(file, row + 1, call.name))) continue;
           const from = await this.enclosing(file, row + 1);
+          const foreign = this.foreign(file, source, row, from, call.receiver);
+          if (foreign === 'declared') continue;
           const to = this.resolve({ ...call, file, source, enclosing: from });
           if (to === 'external') continue;
-          if (to === 'unresolved') {
+          if (foreign || to === 'unresolved') {
             loose.push({ callee: call.name, from, file, line: row + 1 });
           } else if (wanted.has(to.key)) {
             keep(links, { from, to, at: { file, line: row + 1 }, source: 'text' });
@@ -179,7 +203,10 @@ export class Search {
       if (!to || this.changedSource(edge)) continue;
       const file = String(edge.source_file ?? from.file).replace(/\\/g, '/');
       if (!this.repository.has(file)) continue;
-      keep(links, { from, to, at: { file, line: lineOf(edge) || from.line }, source: 'graph' });
+      const line = lineOf(edge) || from.line;
+      const foreign = await this.foreignAt(file, line, to);
+      if (!foreign) keep(links, { from, to, at: { file, line }, source: 'graph' });
+      else if (foreign === 'produced') loose.push({ callee: to.name, from, file, line });
     }
     const source = await this.repository.read(from.file);
     if (!source || from.kind !== 'function') return { links: [...links.values()], loose };
@@ -190,10 +217,12 @@ export class Search {
       const holder = await this.enclosing(from.file, row + 1);
       if (holder?.key !== from.key) continue;
       for (const call of calls) {
+        const foreign = this.foreign(from.file, source, row, from, call.receiver);
+        if (foreign === 'declared') continue;
         const to = this.resolve({ ...call, file: from.file, source, enclosing: from });
         if (to === 'external') continue;
         const at = { file: from.file, line: row + 1 };
-        if (to === 'unresolved') {
+        if (foreign || to === 'unresolved') {
           if (!this.graphSites.has(site(from.file, row + 1, call.name))) {
             loose.push({ callee: call.name, from, ...at });
           }
@@ -292,6 +321,38 @@ export class Search {
       if (source && inRanges(source, line)) return null;
     }
     return { from, to, at: { file, line }, source: 'graph' };
+  }
+
+  private foreign(
+    file: string,
+    source: SourceFile,
+    row: number,
+    enclosing: Definition | null,
+    receiver: Receiver,
+  ): Foreignness {
+    if (receiver.kind !== 'value' && receiver.kind !== 'type' && receiver.kind !== 'unknown') {
+      return null;
+    }
+    const start = enclosing?.line ?? 1;
+    const isType = (name: string): boolean => this.types.has(name);
+    return this.origins.foreignness(file, source, row, start, receiver, isType);
+  }
+
+  /**
+   * Whether every call of a definition on a line is on a foreign package.
+   * `produced` when any of them is only known to be from what a function returns.
+   */
+  private async foreignAt(file: string, line: number, to: Definition): Promise<Foreignness> {
+    const source = await this.repository.read(file);
+    if (!source || line > source.lines.length) return null;
+    const calls = this.callsOnLine(source, line - 1, new Set([to.name.toLowerCase()]));
+    if (!calls.length) return null;
+    const enclosing = await this.enclosing(file, line);
+    const found = calls.map((call) =>
+      this.foreign(file, source, line - 1, enclosing, call.receiver),
+    );
+    if (found.includes(null)) return null;
+    return found.includes('produced') ? 'produced' : 'declared';
   }
 
   private async enclosing(file: string, line: number): Promise<Definition | null> {
@@ -439,13 +500,18 @@ function receiverOf(source: SourceFile, row: number, column: number, types: Type
   holder = withoutGenerics(holder).replace(/(?<![!?])[!?]+$/, '');
   const run = /(?<![\w$])[\w$]+$/.exec(holder)?.[0] ?? '';
   const word = /\$?[A-Za-z_][\w$]*$/.exec(run)?.[0];
-  if (!word) return { kind: 'unknown' };
+  if (!word) {
+    const producer = producerOf(holder);
+    return producer === undefined ? { kind: 'unknown' } : { kind: 'unknown', producer };
+  }
   if (/^(this|self|\$this|static|Self)$/.test(word)) return { kind: 'self' };
   if (word === 'parent' || word === 'super') return { kind: 'parent' };
   const name = word.replace(/^\$/, '');
   const isType =
     operator[1] === '::' || (operator[1] === '.' && (types.has(name) || /^[A-Z][a-z]/.test(name)));
-  return { kind: isType ? 'type' : 'value', name };
+  const outer = holder.slice(0, holder.length - word.length);
+  const member = /(\.|->|::)$/.test(outer) && !/(?<![\w$])(\$?this|self)(\.|->)$/.test(outer);
+  return { kind: isType ? 'type' : 'value', name, ...(member ? { member } : {}) };
 }
 
 /** The end of the text before a column, which is all a call depends on. */
@@ -460,6 +526,24 @@ function withoutGenerics(text: string): string {
   const open = text.indexOf('<', from);
   if (open < 0) return text;
   return text.slice(0, text.startsWith('::', open - 2) ? open - 2 : open);
+}
+
+/** The function whose result a text ends in, as `a.b` in `x = a.b(c)`. */
+function producerOf(text: string): string | undefined {
+  if (!text.endsWith(')')) return undefined;
+  let depth = 0;
+  for (let at = text.length - 1; at >= 0; at--) {
+    if (text[at] === ')') depth++;
+    else if (text[at] === '(' && --depth === 0) {
+      const head = before(text, at).trimEnd();
+      const run = /(?<![\w$.:\\])[\w$.:\\]+$/.exec(head)?.[0];
+      const name = run?.replace(/^\\/, '');
+      if (!run || !name) return undefined;
+      const built = /(?<![\w$])new\s+$/.test(head.slice(0, -run.length));
+      return built ? `new ${name}` : name;
+    }
+  }
+  return undefined;
 }
 
 function inRanges(source: SourceFile, line: number): boolean {

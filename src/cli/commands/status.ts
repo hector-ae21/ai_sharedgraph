@@ -1,4 +1,6 @@
+import { readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
+import { plural } from '../../core/text.js';
 import type { Command, ErrorCode, ProjectContext } from '../../types/index.js';
 import {
   commitsBehind,
@@ -14,7 +16,15 @@ interface Published {
   commit: string | null;
   problem?: ErrorCode;
   line: string;
+  /** The command that gets a graph for a project that has none here. */
+  next: string;
 }
+
+const INIT = 'sharedgraph init <store-url>';
+const ADD = 'sharedgraph add <repo-url>';
+const BUILD = 'sharedgraph build';
+const PULL = 'sharedgraph pull';
+const DOCTOR = 'sharedgraph doctor';
 
 /** What the store holds for a project. A store that cannot be read is an answer, not a failure. */
 async function published(project: ProjectContext): Promise<Published> {
@@ -22,12 +32,13 @@ async function published(project: ProjectContext): Promise<Published> {
   try {
     const store = await findStore(project);
     if (!store) {
-      return { url, commit: null, line: `store: none found. ${await notFoundHint()}` };
+      return { url, commit: null, line: 'store: none found', next: INIT };
     }
     url = store.url;
     const entry = findEntry(await store.readConfig(), project.id);
     const graph = await store.find(entry?.name ?? project.id.name);
-    if (!graph) return { url, commit: null, line: `store: ${url} has no graph yet` };
+    const missing = entry ? BUILD : ADD;
+    if (!graph) return { url, commit: null, line: `store: ${url} has no graph yet`, next: missing };
     if (!graph.meta) {
       const problem = graph.problem ?? 'graph.corrupt';
       return {
@@ -35,14 +46,17 @@ async function published(project: ProjectContext): Promise<Published> {
         commit: null,
         problem,
         line: `store: the published graph cannot be read (${problem})`,
+        next: missing,
       };
     }
     const { commit } = graph.meta;
-    return { url, commit, line: `store: ${url} has ${shortCommit(commit)}` };
+    const next = entry ? PULL : ADD;
+    return { url, commit, line: `store: ${url} has ${shortCommit(commit)}`, next };
   } catch (error) {
     if (!(error instanceof SharedgraphError)) throw error;
     const { code } = error;
-    return { url, commit: null, problem: code, line: `store: cannot be read (${code})` };
+    const line = `store: cannot be read (${code})`;
+    return { url, commit: null, problem: code, line, next: DOCTOR };
   }
 }
 
@@ -52,16 +66,18 @@ export const status: Command = {
   summary: 'Say which graph this project has and how old it is',
   options: {},
   positionals: [0, 0],
+  example: 'sharedgraph status',
   async run(context) {
     const project = await requireProject(context);
+    await readUserConfig();
     const { localGraph } = await import('../../sync/local.js');
     const local = await localGraph(project.id);
     const head = `project: ${project.id.key} at ${shortCommit(project.head)}`;
-    const { line, ...store } = await published(project);
+    const { line, next, ...store } = await published(project);
     if (!local) {
       return {
         data: { project: project.id, head: project.head, graph: null, store },
-        lines: [head, 'graph: none here; run sharedgraph pull', line],
+        lines: [head, `graph: none here; run ${next}`, line],
         exitCode: 3,
       };
     }
@@ -74,7 +90,7 @@ export const status: Command = {
         ? 'not in this clone'
         : behind === 0
           ? 'up to date'
-          : `${behind} commits behind`;
+          : `${plural(behind, 'commit')} behind`;
     return {
       data: {
         project: project.id,
@@ -86,9 +102,9 @@ export const status: Command = {
         head,
         `graph: ${shortCommit(meta.commit)} (${age}), built ${meta.builtAt}`,
         `engine: ${meta.engine.id} ${meta.engine.version}, model ${meta.model}`,
-        `size: ${meta.counts.nodes} nodes, ${meta.counts.edges} edges`,
+        `size: ${plural(meta.counts.nodes, 'node')}, ${plural(meta.counts.edges, 'edge')}`,
         builtHere ? 'built here' : `fetched: ${fetchedAt}`,
-        line,
+        line === 'store: none found' ? `${line}. ${await notFoundHint()}` : line,
       ],
       ...(outdated ? { exitCode: 3 as const } : {}),
     };

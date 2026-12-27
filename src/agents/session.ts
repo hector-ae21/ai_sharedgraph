@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { currentProject } from '../core/project.js';
 import { knownRoots, rememberRoot } from '../core/roots.js';
+import { plural } from '../core/text.js';
 import { localGraph } from '../sync/local.js';
 import type { GraphMeta } from '../types/index.js';
 import { refreshBelowInBackground, refreshInBackground } from './refresh.js';
@@ -108,7 +109,7 @@ async function dueBelow(folder: string): Promise<boolean> {
 }
 
 function belowText(count: number): string {
-  const graphs = count === 1 ? 'a code graph for 1 project' : `code graphs for ${count} projects`;
+  const graphs = `${count === 1 ? 'a code graph' : 'code graphs'} for ${plural(count, 'project')}`;
   return [
     `Sharedgraph has ${graphs} below this folder; pick one with -C <project folder>.`,
     'Who calls a function: sharedgraph -C <project folder> callers <name[@file]> [--deep]',

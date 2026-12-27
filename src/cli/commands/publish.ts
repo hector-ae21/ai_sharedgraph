@@ -19,8 +19,12 @@ export const publish: Command = {
   name: 'publish',
   usage: 'publish [path] [--force] [--dry-run]',
   summary: 'Publish the graph built on this computer to the store',
-  options: { force: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
+  options: {
+    force: { type: 'boolean', help: 'Publish over a newer graph or from another branch' },
+    'dry-run': { type: 'boolean', help: 'Show what would be published and change nothing' },
+  },
   positionals: [0, 1],
+  example: 'sharedgraph publish',
   async run(context) {
     const project = await requireProject(context, context.args.positionals[0]);
     const bundle = await lastBuild(project.id);

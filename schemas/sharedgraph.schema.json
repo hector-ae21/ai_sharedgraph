@@ -37,7 +37,7 @@
   },
   "$defs": {
     "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "model": { "enum": ["none", "local", "gemini", "claude"] },
+    "model": { "enum": ["none", "gemini"] },
     "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
   }
 }

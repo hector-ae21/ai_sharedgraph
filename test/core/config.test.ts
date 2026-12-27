@@ -15,12 +15,12 @@ import '../support/sandbox.js';
 const STORE = `version: 1
 defaults: { engine: graphify, model: none, exclude: ['*.svg'] }
 projects:
-  app: { url: 'https://github.com/acme/app.git', branch: main, model: local }
+  app: { url: 'https://github.com/acme/app.git', branch: main, model: gemini }
 `;
 
 test('a store configuration survives a round trip', () => {
   const config = parseStoreConfig(STORE);
-  assert.equal(config.projects.app?.model, 'local');
+  assert.equal(config.projects.app?.model, 'gemini');
   assert.deepEqual(parseStoreConfig(formatStoreConfig(config)), config);
 });
 

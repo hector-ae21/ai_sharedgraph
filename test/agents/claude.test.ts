@@ -53,11 +53,11 @@ test('install adds the marketplace and the plugin, and a dry run changes nothing
 test('uninstall removes only what is there', async () => {
   const agent = getAgent('claude-code');
   reset();
-  assert.deepEqual(await agent.uninstall({ dryRun: false }), []);
+  assert.deepEqual(await agent.uninstall({ dryRun: false }), { changes: [], left: [] });
   await agent.install({ dryRun: false });
   writeFileSync(state, JSON.stringify({ ran: [], installed: true }));
   assert.deepEqual(await agent.install({ dryRun: false }), []);
-  assert.equal((await agent.uninstall({ dryRun: false })).length, 2);
+  assert.equal((await agent.uninstall({ dryRun: false })).changes.length, 2);
   assert.deepEqual(ran(), [
     'plugin uninstall sharedgraph@sharedgraph',
     'plugin marketplace remove sharedgraph',

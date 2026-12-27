@@ -1,5 +1,6 @@
 import { clean } from '../core/text.js';
 import type { QueryContext } from '../types/index.js';
+import type { Repository } from './repo.js';
 import { Search, toRef } from './search.js';
 import type { Link } from './search.js';
 import type { Definition, PathAnswer, PathStep } from './types.js';
@@ -19,8 +20,9 @@ export async function callPath(
   context: QueryContext,
   from: string,
   to: string,
+  opened?: Promise<Repository>,
 ): Promise<PathAnswer> {
-  const search = await Search.create(context, false);
+  const search = await Search.create(context, false, opened);
   const starts = search.find(from);
   const ends = search.find(to);
   const missing = [...(starts.length ? [] : [clean(from)]), ...(ends.length ? [] : [clean(to)])];

@@ -1,6 +1,6 @@
 import { mkdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { SharedgraphError } from '../core/errors.js';
+import { longPathHint, SharedgraphError } from '../core/errors.js';
 import { git, runGit } from '../core/exec.js';
 import { withLock } from '../core/locks.js';
 import { PRIVATE_FOLDER, storeDir } from '../core/paths.js';
@@ -256,6 +256,7 @@ export class Remote {
       throw new SharedgraphError(
         'git.failed',
         `git ${args[0]} failed (exit ${result.code}): ${readable(result.stderr)}`,
+        longPathHint(result.stderr),
       );
     }
     return result;
@@ -299,7 +300,7 @@ export class Remote {
         });
       }
       throw new SharedgraphError('git.failed', `git could not run: ${readable(message)}`, {
-        hint: 'Check that Git is installed and on PATH.',
+        ...(longPathHint(message) ?? { hint: 'Check that Git is installed and on PATH.' }),
         cause: error,
       });
     }
@@ -316,6 +317,10 @@ export class Remote {
  */
 export function classify(result: RunResult): SharedgraphError {
   const detail = readable(result.stderr);
+  const tooLong = longPathHint(result.stderr);
+  if (tooLong) {
+    return new SharedgraphError('git.failed', `Git failed on the store: ${detail}`, tooLong);
+  }
   const rejected = result.stdout
     .toString('utf8')
     .split('\n')

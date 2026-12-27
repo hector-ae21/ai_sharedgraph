@@ -12,16 +12,26 @@ export const measure: Command = {
     '[--repeat <n>] [--mode <mode>] [--held-out only|exclude] [--yes] [--dry-run]',
   summary: 'Answer the same questions with and without the graph and compare',
   options: {
-    out: { type: 'string' },
-    model: { type: 'string' },
-    'max-usd': { type: 'string' },
-    repeat: { type: 'string' },
-    mode: { type: 'string', multiple: true },
-    'held-out': { type: 'string' },
-    yes: { type: 'boolean' },
-    'dry-run': { type: 'boolean' },
+    out: { type: 'string', value: '<folder>', help: 'Where the results are written' },
+    model: { type: 'string', value: '<model>', help: 'Claude model that answers the questions' },
+    'max-usd': { type: 'string', value: '<amount>', help: 'Stop before spending more than this' },
+    repeat: { type: 'string', value: '<n>', help: 'Times each question is asked (default: 1)' },
+    mode: {
+      type: 'string',
+      multiple: true,
+      value: '<mode>',
+      help: 'none, engine or sharedgraph; may be repeated (default: all)',
+    },
+    'held-out': {
+      type: 'string',
+      value: 'only|exclude',
+      help: 'Run only the held out questions, or leave them out',
+    },
+    yes: { type: 'boolean', help: 'Run without asking for confirmation' },
+    'dry-run': { type: 'boolean', help: 'Show the plan and run nothing' },
   },
   positionals: [1, 1],
+  example: 'sharedgraph measure questions.yml --out results --model haiku --max-usd 2',
   async run({ args, cwd, terminal }) {
     const value = (name: string): string | undefined => args.values.get(name)?.[0];
     const required = (name: string): string => {

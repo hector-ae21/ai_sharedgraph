@@ -6,6 +6,7 @@ export const sessionStart: Command = {
   summary: 'What a coding agent is told when a session starts; it never fails',
   options: {},
   positionals: [0, 0],
+  example: 'sharedgraph hook session-start',
   async run({ cwd }) {
     const session = await import('../../agents/session.js');
     const text = (await session.sessionStart(cwd)).trimEnd();

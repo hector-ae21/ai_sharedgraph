@@ -105,12 +105,12 @@ test('a project goes from a new store to a fetched graph without being touched',
     JSON.parse(answer.out);
   }
   const checked = await run('doctor', '--json');
-  assert.match(checked.out, /1 graphs/);
+  assert.match(checked.out, /1 graph\)/);
 
   gitIn(root, 'commit', '--quiet', '--allow-empty', '-m', 'second');
   const behind = await run('status');
   assert.equal(behind.code, 3);
-  assert.match(behind.out, /1 commits behind/);
+  assert.match(behind.out, /1 commit behind/);
 });
 
 test('a model is not used without agreement', async () => {
