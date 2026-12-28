@@ -21,6 +21,17 @@
       "type": "array",
       "items": { "type": "string", "pattern": "^sg1-[0-9a-f]{32}$" }
     },
+    "groups": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" },
+        "uniqueItems": true
+      }
+    },
     "projects": {
       "type": "object",
       "propertyNames": {

@@ -3,6 +3,7 @@ import type { CallOptions, QueryContext } from '../types/index.js';
 import type { Repository } from './repo.js';
 import { Search, toRef } from './search.js';
 import type { Link, Loose } from './search.js';
+import { isTestPath } from './source.js';
 import type { CallAnswer, CallResult, Definition, UnresolvedCall } from './types.js';
 
 const DEEP_LEVELS = 6;
@@ -49,15 +50,41 @@ export function calls(
   return answer('calls', context, query, options, opened);
 }
 
+/**
+ * Every caller up to a depth, with those in tests told apart. Definitions in
+ * tests are only asked about when no other one matches.
+ *
+ * @param context - The graph and the project.
+ * @param query - As for {@link callers}.
+ * @param options - Depth and folder.
+ * @param opened - The checkout, when it is already being read.
+ * @returns The answer with nothing cut from its lists, and the results in tests.
+ */
+export async function walkCallers(
+  context: QueryContext,
+  query: string,
+  options: { depth: number; within?: string },
+  opened?: Promise<Repository>,
+): Promise<{ answer: CallAnswer; tests: Set<CallResult> }> {
+  const tests = new Set<CallResult>();
+  const all = { ...options, deep: true, tests: true, limit: Number.MAX_SAFE_INTEGER };
+  return { answer: await answer('callers', context, query, all, opened, tests), tests };
+}
+
 async function answer(
   kind: 'callers' | 'calls',
   context: QueryContext,
   query: string,
   options: CallOptions,
   opened?: Promise<Repository>,
+  inTests?: Set<CallResult>,
 ): Promise<CallAnswer> {
   const search = await Search.create(context, options.tests, opened, options.within);
-  const matches = search.find(query);
+  let matches = search.find(query);
+  if (inTests) {
+    const outside = matches.filter((definition) => !isTestPath(definition.file));
+    if (outside.length) matches = outside;
+  }
   const targets = matches.slice(0, MAX_TARGETS);
   const results: CallResult[] = [];
   const unresolved = new Map<string, UnresolvedCall>();
@@ -90,7 +117,7 @@ async function answer(
     });
   };
 
-  const levels = options.deep ? DEEP_LEVELS : 1;
+  const levels = options.depth ?? (options.deep ? DEEP_LEVELS : 1);
   if (kind === 'callers' && options.deep) search.prepareWalk();
   for (let depth = 1; depth <= levels && frontier.length && !search.expired(); depth++) {
     const next: Pending[] = [];
@@ -131,6 +158,11 @@ async function answer(
       a.at.file.localeCompare(b.at.file) ||
       a.at.line - b.at.line,
   );
+  if (inTests) {
+    for (const result of results) {
+      if (await search.isTest(result.at.file, result.at.line)) inTests.add(result);
+    }
+  }
   const loose = [...unresolved.values()].sort(
     (a, b) => a.file.localeCompare(b.file) || a.line - b.line,
   );

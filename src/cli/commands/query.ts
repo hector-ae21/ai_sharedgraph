@@ -1,13 +1,23 @@
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { SharedgraphError } from '../../core/errors.js';
-import { clean } from '../../core/text.js';
-import type { Command, CommandContext, OptionSpec, QueryContext } from '../../types/index.js';
+import { clean, redact } from '../../core/text.js';
+import type {
+  Command,
+  CommandContext,
+  GroupMember,
+  OptionSpec,
+  ProjectContext,
+  ProjectEntry,
+  QueryContext,
+  Store,
+} from '../../types/index.js';
 import type { Repository } from '../../query/repo.js';
 import { usage } from '../args.js';
-import { findStore, notFoundHint, requireProject } from '../shared.js';
+import { findEntry, findStore, notFoundHint, requireProject, requireStore } from '../shared.js';
 
 const DEFAULT_LIMIT = 30;
+const DEFAULT_DEPTH = 5;
 
 const WITHIN: OptionSpec = {
   type: 'string',
@@ -31,6 +41,33 @@ async function withinFolder(context: CommandContext, root: string): Promise<stri
 }
 
 /**
+ * The graph of a project: the copy held on this computer, or the one pulled
+ * from its store, whose warnings are passed on. `hint` says what to do when
+ * there is none.
+ */
+async function heldGraph(
+  context: CommandContext,
+  id: ProjectContext['id'],
+  from: () => Promise<Store | null>,
+): Promise<{ found: (Pick<QueryContext, 'meta'> & { dir: string }) | null; hint: string }> {
+  const { localGraph } = await import('../../sync/local.js');
+  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = await localGraph(id);
+  let hint = 'Build and publish one, or search the text of the project.';
+  if (!found) {
+    const store = await from();
+    if (store) {
+      const { pullGraph } = await import('../../sync/pull.js');
+      const pulled = await pullGraph(id, { store });
+      if (pulled?.warning) context.terminal.err(`warning: ${clean(pulled.warning)}`);
+      found = pulled;
+    } else {
+      hint = await notFoundHint();
+    }
+  }
+  return { found, hint };
+}
+
+/**
  * The graph of the project of a command, and its checkout, read at the same
  * time. The files that mention `name` are looked for meanwhile. The folder of
  * `--within` is checked first, so that a wrong one starts no work.
@@ -41,25 +78,8 @@ async function queryContext(
 ): Promise<{ query: QueryContext; checkout: Promise<Repository>; within: string | undefined }> {
   const project = await requireProject(context);
   const within = await withinFolder(context, project.root);
-  const { localGraph } = await import('../../sync/local.js');
-  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = await localGraph(project.id);
-  let hint = 'Build and publish one, or search the text of the project.';
-  if (!found) {
-    const store = await findStore(project);
-    if (store) {
-      const { pullGraph } = await import('../../sync/pull.js');
-      const pulled = await pullGraph(project.id, { store });
-      if (pulled?.warning) context.terminal.err(`warning: ${clean(pulled.warning)}`);
-      found = pulled;
-    } else {
-      hint = await notFoundHint();
-    }
-  }
-  if (!found) {
-    throw new SharedgraphError('graph.missing', `There is no graph for ${project.id.key}.`, {
-      hint,
-    });
-  }
+  const { found, hint } = await heldGraph(context, project.id, () => findStore(project));
+  if (!found) throw noGraph(project.id, hint);
   const [{ loadGraph }, { Repository }, { parseQuery }] = await Promise.all([
     import('../../query/graph.js'),
     import('../../query/repo.js'),
@@ -70,6 +90,63 @@ async function queryContext(
   checkout.catch(() => {});
   const graph = await loadGraph(found.dir);
   return { query: { graph, meta: found.meta, project }, checkout, within };
+}
+
+/** Counts a question that was answered. */
+async function counted(command: string, query: QueryContext): Promise<void> {
+  const { countUse } = await import('../../core/stats.js');
+  await countUse(query.project.id, query.meta, command);
+}
+
+function noGraph(id: ProjectContext['id'], hint: string): SharedgraphError {
+  return new SharedgraphError('graph.missing', `There is no graph for ${id.key}.`, { hint });
+}
+
+/** A whole number above zero given to an option, or its default. */
+function whole(context: CommandContext, name: string, otherwise: number): number {
+  const value = Number(context.args.values.get(name)?.[0] ?? otherwise);
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw usage(`--${name} must be a whole number above zero.`);
+  }
+  return value;
+}
+
+/**
+ * The graphs of the other projects of a group, fetched as that of the project
+ * of the command is. One that is missing or refused says why.
+ */
+async function groupMembers(
+  context: CommandContext,
+  project: ProjectContext,
+  group: string,
+): Promise<GroupMember[]> {
+  const store = await requireStore(project);
+  const config = await store.readConfig();
+  const listed = Object.hasOwn(config.groups ?? {}, group) ? config.groups?.[group] : undefined;
+  if (!listed) {
+    throw usage(`The store has no group ${clean(group)}.`, 'See sharedgraph group list.');
+  }
+  const own = findEntry(config, project.id)?.name;
+  const [{ parseRemote }, { loadGraph }, { countUse }] = await Promise.all([
+    import('../../core/project.js'),
+    import('../../query/graph.js'),
+    import('../../core/stats.js'),
+  ]);
+  const members: GroupMember[] = [];
+  for (const name of listed.filter((member) => member !== own)) {
+    try {
+      const id = parseRemote((config.projects[name] as ProjectEntry).url);
+      const { found } = await heldGraph(context, id, async () => store);
+      if (!found) throw noGraph(id, '');
+      members.push({ project: name, meta: found.meta, graph: await loadGraph(found.dir) });
+      await countUse(id, found.meta);
+    } catch (error) {
+      if (!(error instanceof SharedgraphError)) throw error;
+      const problem = { code: error.code, message: redact(clean(error.message)) };
+      members.push({ project: name, problem });
+    }
+  }
+  return members;
 }
 
 function calls(name: 'callers' | 'calls', summary: string): Command {
@@ -87,10 +164,7 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
     example: `sharedgraph ${name} parseConfig --deep`,
     async run(context) {
       const { args } = context;
-      const limit = Number(args.values.get('limit')?.[0] ?? DEFAULT_LIMIT);
-      if (!Number.isSafeInteger(limit) || limit < 1) {
-        throw usage('--limit must be a whole number above zero.');
-      }
+      const limit = whole(context, 'limit', DEFAULT_LIMIT);
       const searched = name === 'callers' ? args.positionals[0] : undefined;
       const { query, checkout, within } = await queryContext(context, searched);
       const module = await import('../../query/calls.js');
@@ -102,6 +176,7 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
       };
       const target = args.positionals[0] as string;
       const answer = await module[name](query, target, options, checkout);
+      await counted(name, query);
       const { printAnswer } = await import('../../query/print.js');
       return { data: answer, lines: printAnswer(answer).split('\n') };
     },
@@ -111,6 +186,41 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
 export const callers = calls('callers', 'List who calls a function');
 
 export const callees = calls('calls', 'List what a function calls');
+
+export const impact: Command = {
+  name: 'impact',
+  usage: 'impact <name[@file]> [--group <name>] [--depth <n>] [--limit <n>] [--within <folder>]',
+  summary: 'Show who is affected by changing a function or a type',
+  options: {
+    group: {
+      type: 'string',
+      value: '<name>',
+      help: 'Also read the graphs of the other projects of a group',
+    },
+    depth: { type: 'string', value: '<n>', help: 'Furthest step to follow (default: 5)' },
+    limit: { type: 'string', value: '<n>', help: 'Most results in each list (default: 30)' },
+    within: WITHIN,
+  },
+  positionals: [1, 1],
+  example: 'sharedgraph impact parseConfig --group web',
+  async run(context) {
+    const limit = whole(context, 'limit', DEFAULT_LIMIT);
+    const depth = whole(context, 'depth', DEFAULT_DEPTH);
+    const target = context.args.positionals[0] as string;
+    const { query, checkout, within } = await queryContext(context, target);
+    const name = context.args.values.get('group')?.[0];
+    const group =
+      name === undefined
+        ? undefined
+        : { name, members: await groupMembers(context, query.project, name) };
+    const module = await import('../../query/impact.js');
+    const options = { depth, limit, ...(within ? { within } : {}), ...(group ? { group } : {}) };
+    const answer = await module.impact(query, target, options, checkout);
+    await counted('impact', query);
+    const { printAnswer } = await import('../../query/print.js');
+    return { data: answer, lines: printAnswer(answer).split('\n') };
+  },
+};
 
 export const path: Command = {
   name: 'path',
@@ -124,6 +234,7 @@ export const path: Command = {
     const { query, checkout, within } = await queryContext(context);
     const { callPath } = await import('../../query/path.js');
     const answer = await callPath(query, from, to, checkout, within);
+    await counted('path', query);
     const { printAnswer } = await import('../../query/print.js');
     return { data: answer, lines: printAnswer(answer).split('\n') };
   },

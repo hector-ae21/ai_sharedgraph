@@ -152,6 +152,7 @@ export function takeWarnings(store: Store, project: string): string[] {
 
 class GitStore implements Store {
   private base: string | undefined;
+  private text: string | undefined;
   readonly warnings = new Map<string, string[]>();
 
   constructor(
@@ -168,11 +169,12 @@ class GitStore implements Store {
       });
     }
     this.base = entry.sha;
+    this.text = entry.text;
     return parseStoreConfig(entry.text);
   }
 
   async writeConfig(next: StoreConfig, message: string): Promise<void> {
-    const text = formatStoreConfig(next);
+    const text = formatStoreConfig(next, this.text);
     await commitMain(this.remote, message, async (current) => {
       if (current.config?.sha !== this.base) {
         throw new SharedgraphError('store.conflict', `${CONFIG} changed in the store.`, {
@@ -185,6 +187,7 @@ class GitStore implements Store {
       ]);
     });
     this.base = await this.remote.writeBlob(text);
+    this.text = text;
   }
 
   async list(): Promise<StoredGraph[]> {

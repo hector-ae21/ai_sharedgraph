@@ -7,6 +7,27 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+A store that has `groups` needs Sharedgraph 0.5.0 on every computer that reads it: earlier versions
+refuse the file. Run `init --ci` again to update a scheduled job. A `config.yml` with `stats` is
+also refused by earlier versions.
+
+### Added
+
+- Groups of projects in `sharedgraph.yml`, with `group list`, `group add` and `group remove`.
+- `impact`, which shows who is affected by changing a function or a type: callers by distance, tests
+  apart, and with `--group` what the graphs of the other projects say. Also an MCP tool.
+- `stats`, local counts of the questions asked and the graphs used. `stats: false` in `config.yml`
+  turns them off.
+- `packages` in `meta.json`, the package names a project declares. Run `sync --full` to add it to
+  graphs published before.
+
+### Changed
+
+- Commands that edit `sharedgraph.yml` keep its comments and the order of its keys.
+- `remove` also takes the project out of its groups, and drops a group left empty.
+
 ## [0.4.0] - 2026-12-28
 
 `setup` now installs into every supported agent it finds, not only Claude Code. Use `--agent` to

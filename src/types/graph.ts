@@ -33,6 +33,11 @@ export interface GraphMeta {
   files: GraphFile[];
   /** Size of the graph. */
   counts: { nodes: number; edges: number };
+  /**
+   * Package names the manifests of the project declare. A PSR-4 namespace prefix
+   * ends in a backslash. Graphs built before 0.5.0 have none.
+   */
+  packages?: string[];
 }
 
 /** A graph on disk. `dir` holds the files listed in `meta` plus `meta.json`. */

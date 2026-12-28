@@ -19,6 +19,8 @@ export interface CallOptions {
   tests: boolean;
   /** Largest number of results. */
   limit: number;
+  /** Levels of calls to follow. It replaces the number `deep` follows. */
+  depth?: number;
   /** Folder of the project, relative to its root, the other ends of the calls have to be in. */
   within?: string;
 }

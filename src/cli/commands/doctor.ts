@@ -72,6 +72,15 @@ export const doctor: Command = {
       for (const agent of agents()) if (await agent.detect()) found.push(agent.id);
       return found.length ? ok(found.join(', ')) : warn('no coding agent was found');
     });
+    await needsConfig('stats', async () => {
+      const { statsFile } = await import('../../core/stats.js');
+      const config = await readUserConfig();
+      return ok(
+        config.stats === false
+          ? 'off (stats in config.yml)'
+          : `counted only in ${statsFile()}; stats: false in config.yml turns it off`,
+      );
+    });
     const project = await currentProject(cwd);
     if (!project) {
       checks.push({ name: 'project', state: 'warn', detail: 'this folder is not a project' });
