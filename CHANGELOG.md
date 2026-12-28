@@ -7,6 +7,16 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
+Stores and graphs of earlier versions stay valid.
+
+### Added
+
+- `site`, which writes a static web page of a store: its projects and groups, and for each graph an
+  overview, a search and the neighbors of each symbol. The page opens from disk or from any web
+  server, loads nothing from other servers and holds no source code.
+
 ## [0.6.0] - 2026-12-28
 
 Stores and graphs of earlier versions stay valid, and earlier versions can read and query graphs

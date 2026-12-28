@@ -21,6 +21,9 @@ const metrics = [
 /** How far above its floor a measure may sit before raising the floor is advised. */
 const SLACK = 2;
 
+/** Sources that only a browser runs, which the report of Node.js does not cover. */
+const BROWSER = 'site/client/';
+
 const summary = JSON.parse(readFileSync(resolve(positionals[0] ?? ''), 'utf8'));
 const floor = JSON.parse(readFileSync(resolve(values.floor), 'utf8'));
 const sources = new Map(
@@ -97,6 +100,7 @@ function unloaded() {
   return readdirSync(source, { recursive: true })
     .map((name) => String(name).split(sep).join('/'))
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'))
+    .filter((name) => !name.startsWith(BROWSER))
     .filter((name) => !sources.has(`src/${name}`) && hasCode(name))
     .map((name) => `src/${name}`)
     .sort();
