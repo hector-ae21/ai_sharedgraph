@@ -71,11 +71,12 @@ function install(version: string) {
       writeFileSync(file, filled(readFileSync(file, 'utf8')));
     }
   }
-  const records = join(at.home, 'agents-setup.json');
-  if (existsSync(records)) {
-    const noted = JSON.parse(readFileSync(records, 'utf8')) as { file: string }[];
-    for (const record of noted) record.file = resolve(record.file);
-    writeFileSync(records, JSON.stringify(noted));
+  const noted = 'agents-setup.json';
+  if (existsSync(join(from, 'home', noted))) {
+    const file = join(at.home, noted);
+    const records = JSON.parse(readFileSync(file, 'utf8')) as { file: string }[];
+    for (const record of records) record.file = resolve(record.file);
+    writeFileSync(file, JSON.stringify(records));
   }
   return at;
 }
