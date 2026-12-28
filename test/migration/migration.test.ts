@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -75,7 +83,7 @@ function install(version: string) {
   if (existsSync(join(from, 'home', noted))) {
     const file = join(at.home, noted);
     const records = JSON.parse(readFileSync(file, 'utf8')) as { file: string }[];
-    for (const record of records) record.file = resolve(record.file);
+    for (const record of records) record.file = realpathSync.native(record.file);
     writeFileSync(file, JSON.stringify(records));
   }
   return at;
