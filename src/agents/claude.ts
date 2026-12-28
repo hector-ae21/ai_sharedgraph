@@ -31,6 +31,7 @@ interface Step {
 export function claudeCode(): AgentTarget {
   return {
     id: 'claude-code',
+    name: 'claude',
     async detect() {
       return findExecutable('claude') !== null;
     },

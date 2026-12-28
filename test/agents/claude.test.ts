@@ -39,7 +39,10 @@ test('a command installed by npm is found and started without a shell', () => {
 
 test('install adds the marketplace and the plugin, and a dry run changes nothing', async () => {
   const agent = claudeCode();
-  assert.equal(agents().length, 1);
+  assert.deepEqual(
+    agents().map(({ name }) => name),
+    ['claude', 'codex', 'cursor', 'gemini', 'copilot'],
+  );
   assert.equal(await agent.detect(), true);
   const planned = await agent.install({ dryRun: true });
   assert.equal(planned.length, 2);
