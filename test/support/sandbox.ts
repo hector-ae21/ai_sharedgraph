@@ -11,6 +11,9 @@ let count = 0;
 process.env.SHAREDGRAPH_HOME = join(root, 'home');
 process.env.GIT_CONFIG_GLOBAL = join(root, 'no-gitconfig');
 process.env.GIT_CONFIG_NOSYSTEM = '1';
+process.env.HOME = join(root, 'user');
+process.env.USERPROFILE = process.env.HOME;
+for (const name of ['CODEX_HOME', 'COPILOT_HOME', 'GEMINI_CLI_HOME']) delete process.env[name];
 
 after(() => rmSync(root, { recursive: true, force: true, maxRetries: 3 }));
 

@@ -5,6 +5,7 @@ export type * from './engine.js';
 export type * from './errors.js';
 export type * from './exec.js';
 export type * from './graph.js';
+export type * from './mcp.js';
 export type * from './project.js';
 export type * from './query.js';
 export type * from './roots.js';

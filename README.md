@@ -25,7 +25,9 @@ npm install --global sharedgraph
 sharedgraph setup
 ```
 
-`setup` installs the plugin into Claude Code. To install it yourself, type this in Claude Code:
+`setup` installs into the [coding agents](#coding-agents) it finds: the plugin into Claude Code,
+and the MCP server into Codex, Cursor, Gemini CLI and GitHub Copilot CLI. To install the plugin
+yourself, type this in Claude Code:
 
 ```text
 /plugin install sharedgraph --marketplace hector-ae21/ai_sharedgraph
@@ -128,7 +130,7 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 
 | Command | What it does |
 | --- | --- |
-| `setup`, `uninstall` | Install into the coding agents of this computer, or remove |
+| `setup`, `uninstall` | Install into the coding agents of this computer (`--agent`), or remove |
 | `init <store-url>` | Create a store in an empty repository, or start using one (`--ci`) |
 | `add <repo-url>` | List a project in its store (`--branch`, `--model`, `--exclude`) |
 | `build [path]` | Build the graph of the current commit (`--yes` to allow a model) |
@@ -139,6 +141,7 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 | `status` | Say which graph this project has and how old it is |
 | `verify [path]` | Check a published graph, or every one of the store (`--all`) |
 | `doctor` | Check what Sharedgraph needs |
+| `mcp` | Serve the queries to coding agents over MCP |
 | `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`, `--within`) |
 | `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`, `--within`) |
 | `path <from> <to>` | How one function reaches another (`--within`) |
@@ -148,7 +151,8 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 listed, and every step of a path, have to be in it. The function you ask about can be anywhere
 for `callers` and `calls`. The folder is relative to where the command runs.
 
-Every command accepts `--json`, `--help` and `-C <folder>`, which runs it as if started there. Commands that change something accept `--dry-run`.
+Every command accepts `--json`, `--help` and `-C <folder>`, which runs it as if started there. The
+output of `mcp` is the protocol, so `--json` changes nothing there. Commands that change something accept `--dry-run`.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -285,6 +289,55 @@ the secret scan. It exits with 1 on any problem. `--json` gives each one a code:
 The Sharedgraph home folder, with everything in it, is private to your user: mode `0700` on Linux
 and macOS; on Windows an access list for you, the system and administrators, which needs no
 elevation. A `SHAREDGRAPH_HOME` that holds other files is left as it is, and `doctor` says so.
+
+## Coding agents
+
+```bash
+sharedgraph setup --dry-run                      # what would change
+sharedgraph setup --agent codex --agent cursor   # only these
+sharedgraph uninstall
+```
+
+Without `--agent`, `setup` installs into every agent it finds: Claude Code by its `claude` command,
+the others by their command or their configuration folder. Only the configuration of your user is
+changed, never one of a project.
+
+| Agent | `--agent` | What `setup` changes |
+| --- | --- | --- |
+| Claude Code | `claude` | Installs the [plugin](#claude-code) |
+| [Codex](https://learn.chatgpt.com/docs/extend/mcp) | `codex` | `config.toml` in `CODEX_HOME` or `~/.codex` |
+| [Cursor](https://cursor.com/docs/mcp) | `cursor` | `~/.cursor/mcp.json` |
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) | `gemini` | `.gemini/settings.json` in `GEMINI_CLI_HOME` or your home folder |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) | `copilot` | `mcp-config.json` in `COPILOT_HOME` or `~/.copilot` |
+
+In a configuration file, `setup` adds one entry named `sharedgraph` and leaves the rest of the text
+as it is, comments included. It keeps a copy of the file under `backups` in the Sharedgraph home
+folder; such a copy holds whatever the file held, keys included. A file that cannot be read, or that
+already has another server with that name, is not changed. `uninstall` takes out what `setup`
+added, and leaves an entry that was changed afterwards.
+
+The entry names Node.js and Sharedgraph by their absolute paths. Run `setup` again after moving or
+reinstalling either of them, and do not run it through `npx`. An agent that does not pass your
+environment on to its servers needs `SHAREDGRAPH_HOME` added to the entry by hand when you use it.
+
+GitHub Copilot in Visual Studio Code keeps its servers elsewhere and is not configured.
+
+### MCP server
+
+`sharedgraph mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io) on standard
+input and output, in the 2026-07-28 revision and in the 2025-06-18 and 2025-11-25 ones. It can be
+added by hand to any client that starts such servers.
+
+| Tool | Arguments |
+| --- | --- |
+| `callers`, `calls` | `name`, `deep`, `tests`, `limit` (at most 200), `within`, `cwd` |
+| `path` | `from`, `to`, `within`, `cwd` |
+| `status` | `cwd` |
+
+The tools answer with the same text as the commands, cut at 40,000 characters, and change nothing in
+a project or a store. Like the commands, they may fetch a graph into the Sharedgraph home folder,
+under the same [signature policy](#signatures). The project is the folder in `cwd`, otherwise the
+root the client gives, otherwise the folder the server started in.
 
 ## Claude Code
 

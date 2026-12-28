@@ -50,6 +50,8 @@ export interface CommandResult {
   lines: string[];
   /** Exit code, `0` when omitted. */
   exitCode?: 0 | 1 | 3;
+  /** Set when nothing is printed, because standard output belongs to a protocol. */
+  silent?: true;
 }
 
 /** One command of the command line. */

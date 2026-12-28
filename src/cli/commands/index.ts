@@ -14,6 +14,7 @@ import { status } from './status.js';
 import { uninstall } from './uninstall.js';
 import { verify } from './verify.js';
 import { measure } from './measure.js';
+import { mcp } from './mcp.js';
 
 /** Every command, in the order of the help. */
 export const commands: readonly Command[] = [
@@ -31,6 +32,7 @@ export const commands: readonly Command[] = [
   callers,
   callees,
   path,
+  mcp,
   measure,
   sessionStart,
   uninstall,

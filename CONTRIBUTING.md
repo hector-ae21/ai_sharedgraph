@@ -21,7 +21,9 @@ npm run coverage   # the tests, with their coverage against the floor
 ```
 
 `npm run verify` never changes a tracked file. Pull requests run it on Linux and Windows with
-Node.js 24 and 26. Tests set `SHAREDGRAPH_HOME` to a temporary folder and use no network.
+Node.js 24 and 26. Tests set `SHAREDGRAPH_HOME` and the home folder to temporary folders and use
+no network. `npm run test:inspector`, part of `verify`, checks the MCP server with the official
+inspector, which npm downloads the first time.
 
 ## Code
 

@@ -7,6 +7,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
+`setup` now installs into every supported agent it finds, not only Claude Code. Use `--agent` to
+pick.
+
+### Added
+
+- `mcp`, a read-only MCP server on standard input and output with the tools `callers`, `calls`,
+  `path` and `status`.
+- `setup --agent claude|codex|cursor|gemini|copilot`. For Codex, Cursor, Gemini CLI and GitHub
+  Copilot CLI it adds the MCP server to the user configuration, keeps the rest of the file and a
+  copy of it, and `uninstall` takes out what it added.
+
+### Changed
+
+- `setup` and `uninstall` report an agent that fails, go on with the others and exit with 1.
+
 ## [0.3.0] - 2026-12-28
 
 A store that uses `signatures`, `allow`, signed graphs or the models `local` and `claude` needs
