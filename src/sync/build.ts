@@ -16,6 +16,7 @@ import type {
   ModelPolicy,
   ProjectId,
 } from '../types/index.js';
+import { declaredPackages } from './packages.js';
 import { extractTar } from './tar.js';
 
 const KEEP_MS = 24 * 60 * 60 * 1000;
@@ -105,6 +106,7 @@ export async function buildGraph(
           model: settings.model,
           exclude: settings.exclude,
         });
+        const packages = await declaredPackages(source);
         const files: GraphFile[] = [];
         const add = async (path: GraphFile['path'], content: Buffer): Promise<void> => {
           await writeFile(join(dir, path), content);
@@ -126,6 +128,7 @@ export async function buildGraph(
           model: settings.model,
           files,
           counts: built.counts,
+          ...(packages.length ? { packages } : {}),
         };
         await writeFile(join(dir, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`);
         await verifyBundle(dir);

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { parse, stringify } from 'yaml';
+import { isDeepStrictEqual } from 'node:util';
+import { isMap, isScalar, isSeq, parse, parseDocument, stringify, type Document } from 'yaml';
 import type {
   ModelPolicy,
   ProjectEntry,
@@ -119,6 +120,7 @@ export function parseStoreConfig(text: string): StoreConfig {
     'projects',
     'signatures',
     'allow',
+    'groups',
   ]);
   if (root.version !== 1) throw wrong(file, 'version must be 1');
   const defaults = mapping(root.defaults ?? {}, `${file}: defaults`, [
@@ -151,20 +153,87 @@ export function parseStoreConfig(text: string): StoreConfig {
   };
   if (root.signatures !== undefined) config.signatures = policy(root.signatures, file);
   if (root.allow !== undefined) config.allow = fingerprints(root.allow, `${file}: allow`);
+  if (root.groups !== undefined) config.groups = groups(root.groups, `${file}: groups`, projects);
   return config;
 }
 
+function groups(
+  value: unknown,
+  at: string,
+  projects: Record<string, ProjectEntry>,
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+  const seen = new Set<string>();
+  for (const [name, members] of Object.entries(mapping(value, at, null))) {
+    const where = `${at}.${clean(name)}`;
+    if (!isProjectName(name)) {
+      throw wrong(where, 'a group name holds letters, digits, ".", "_" and "-"');
+    }
+    if (seen.has(name.toLowerCase())) throw wrong(where, 'two names differ only in case');
+    seen.add(name.toLowerCase());
+    if (!Array.isArray(members) || !members.every((member) => typeof member === 'string')) {
+      throw wrong(where, 'must be a list of project names');
+    }
+    const unknown = members.find((member) => !Object.hasOwn(projects, member));
+    if (unknown !== undefined) throw wrong(where, `the store does not list ${clean(unknown)}`);
+    const twice = members.find((member, index) => members.indexOf(member) !== index);
+    if (twice !== undefined) throw wrong(where, `${clean(twice)} is listed twice`);
+    result[name] = members;
+  }
+  return result;
+}
+
 /**
- * Writes a store configuration as YAML.
+ * Writes a store configuration as YAML. Given the document it replaces, only
+ * what differs is edited, so that comments and the order of keys stay.
  *
  * @param config - The configuration.
+ * @param previous - The document it was read from.
  * @returns The document.
  * @throws {@link SharedgraphError} `config.invalid` when it would not be read back.
  */
-export function formatStoreConfig(config: StoreConfig): string {
-  const text = stringify(config, { lineWidth: 0 });
+export function formatStoreConfig(config: StoreConfig, previous?: string): string {
+  const text =
+    previous === undefined ? stringify(config, { lineWidth: 0 }) : edited(previous, config);
   parseStoreConfig(text);
   return text;
+}
+
+function edited(previous: string, config: StoreConfig): string {
+  const document = parseDocument(previous);
+  apply(document, [], parseStoreConfig(previous), config);
+  return document.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
+/** Changes a document where `after` differs from `before`, which was read from it. */
+function apply(document: Document, path: string[], before: unknown, after: unknown): void {
+  if (isDeepStrictEqual(before, after)) return;
+  const node = document.getIn(path, true);
+  if (isRecord(before) && isRecord(after) && isMap(node)) {
+    if (!node.items.length) node.flow = false;
+    for (const key of Object.keys(before)) {
+      if (!Object.hasOwn(after, key)) document.deleteIn([...path, key]);
+    }
+    for (const [key, value] of Object.entries(after)) {
+      if (value === undefined) continue;
+      if (Object.hasOwn(before, key)) apply(document, [...path, key], before[key], value);
+      else document.setIn([...path, key], document.createNode(value));
+    }
+    return;
+  }
+  if (Array.isArray(after) && isSeq(node)) {
+    const kept = [...node.items];
+    node.items = after.map((value) => {
+      const index = kept.findIndex((item) => isScalar(item) && item.value === value);
+      return index < 0 ? document.createNode(value) : kept.splice(index, 1)[0];
+    });
+    return;
+  }
+  document.setIn(path, document.createNode(after));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -205,7 +274,7 @@ export async function writeUserConfig(config: UserConfig): Promise<void> {
 }
 
 function userConfig(value: unknown, file: string): UserConfig {
-  const root = mapping(value, file, ['version', 'stores', 'engines', 'signing']);
+  const root = mapping(value, file, ['version', 'stores', 'engines', 'signing', 'stats']);
   if (root.version !== 1) throw wrong(file, 'version must be 1');
   const stores: Record<string, string> = {};
   for (const [name, url] of Object.entries(mapping(root.stores ?? {}, `${file}: stores`, null))) {
@@ -215,6 +284,10 @@ function userConfig(value: unknown, file: string): UserConfig {
   }
   const config: UserConfig = { version: 1, stores };
   if (root.signing !== undefined) config.signing = signing(root.signing, `${file}: signing`);
+  if (root.stats !== undefined) {
+    if (typeof root.stats !== 'boolean') throw wrong(`${file}: stats`, 'must be true or false');
+    config.stats = root.stats;
+  }
   if (root.engines === undefined) return config;
   const engines: Record<string, string> = {};
   for (const [id, command] of Object.entries(mapping(root.engines, `${file}: engines`, null))) {

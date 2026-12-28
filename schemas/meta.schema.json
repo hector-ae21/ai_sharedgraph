@@ -59,6 +59,11 @@
         }
       }
     },
+    "packages": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+    },
     "counts": {
       "type": "object",
       "additionalProperties": false,

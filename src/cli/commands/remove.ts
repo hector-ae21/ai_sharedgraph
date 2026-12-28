@@ -5,6 +5,16 @@ import type { Command, StoreConfig } from '../../types/index.js';
 import { usage } from '../args.js';
 import { requireProject, requireStore } from '../shared.js';
 
+/** The groups without a project, those it leaves empty dropped. */
+function without(groups: StoreConfig['groups'], project: string): StoreConfig['groups'] {
+  const left = Object.entries(groups ?? {}).flatMap(([group, members]) => {
+    if (!members.includes(project)) return [[group, members] as const];
+    const others = members.filter((member) => member !== project);
+    return others.length ? [[group, others] as const] : [];
+  });
+  return left.length ? Object.fromEntries(left) : undefined;
+}
+
 export const remove: Command = {
   name: 'remove',
   usage: 'remove <project> [--keep-graph] [--dry-run]',
@@ -37,6 +47,9 @@ export const remove: Command = {
           Object.entries(config.projects).filter(([other]) => other !== name),
         );
         const next: StoreConfig = { ...config, projects };
+        const groups = without(config.groups, name);
+        if (groups) next.groups = groups;
+        else delete next.groups;
         await store.writeConfig(next, `remove ${name}`);
       }
       if (deleted) await store.remove(name, graph.revision);

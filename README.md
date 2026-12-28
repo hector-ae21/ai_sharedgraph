@@ -10,7 +10,8 @@ coding agent, without building them again.
 - **Nothing is sent to a model unless the project allows it.** The default is local analysis.
 - **Graphs are checked before they are shared.** A graph that holds what looks like a secret is
   not published, and graphs can be signed.
-- **No telemetry.** Sharedgraph talks to your Git remotes and nothing else.
+- **No telemetry.** Sharedgraph talks to your Git remotes and nothing else. The counts of
+  [`stats`](#local-counts) stay on your computer.
 
 ## Requirements
 
@@ -59,6 +60,7 @@ sharedgraph pull
 sharedgraph callers parseConfig
 sharedgraph calls main@src/app.js --deep
 sharedgraph path main parseConfig
+sharedgraph impact parseConfig
 ```
 
 Every answer says which commit the graph is from and how far behind it is.
@@ -126,6 +128,39 @@ Both tokens are only offered to the server that holds the store, so projects on 
 must be public. Projects listed with an SSH address on that server are read over HTTPS. On
 GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 
+## Impact and groups
+
+`impact` shows who is affected by changing a function or a type: every caller, nearest first, with
+those in tests listed apart. It follows five steps (`--depth`) and prints at most 30 entries of each
+list (`--limit`), saying how many it left out.
+
+A group names projects of a store that work together:
+
+```bash
+sharedgraph group add shop core app
+sharedgraph impact parseConfig --group shop
+```
+
+With `--group`, the graphs of the other projects are fetched as the one of your project is, under the
+same signature policy. A project whose graph is missing or refused is named and the rest goes on.
+`--within` only limits the callers in your own project.
+
+**Graphs hold little about links between projects, so an answer with none does not mean nothing is
+affected.** graphify 0.9.134 records no call into another package. What the answer can say:
+
+- **Proven links**: the other graph writes the full name of what it uses. This covers PHP classes
+  under a PSR-4 prefix of your project (`use`, `extends`, `implements`, parameter types), Java
+  classes (`import`, `extends`) and Rust `use` paths of your crates. Such a use is followed to its
+  callers in that project. It shows that the name is used there, not that it is called.
+- **Name only**: something there uses a name the other project does not define, and the graph does
+  not say where it is from. These are listed apart and not followed.
+- **Imports**: files that import a package of yours, without the names they use. This is all a graph
+  records for JavaScript and TypeScript, and for Python and Go only imports of the root package are
+  counted.
+
+Package names come from `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml` and
+`go.mod` when the graph is built; run `sync --full` for graphs published before 0.5.0.
+
 ## Commands
 
 | Command | What it does |
@@ -137,6 +172,9 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 | `publish [path]` | Publish the graph built on this computer (`--force` over a newer one) |
 | `sync [store-url]` | Publish every project whose branch moved (`--only`, `--full`, `--max`, `--yes`) |
 | `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
+| `group list` | List the groups of the store |
+| `group add <group> <project>...` | Put projects in a group, which is made when new |
+| `group remove <group> [<project>...]` | Take projects out of a group, or delete the group |
 | `pull [path]` | Fetch the published graph (`--under <folder>` for all projects below it) |
 | `status` | Say which graph this project has and how old it is |
 | `verify [path]` | Check a published graph, or every one of the store (`--all`) |
@@ -145,6 +183,8 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 | `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`, `--within`) |
 | `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`, `--within`) |
 | `path <from> <to>` | How one function reaches another (`--within`) |
+| `impact <name[@file]>` | Who is affected by a change (`--group`, `--depth`, `--limit`, `--within`) |
+| `stats` | Local counts of questions and graphs (`--reset`) |
 | `measure <questions.yml>` | Compare answers with and without the graph (`--held-out`) |
 
 `--within <folder>` limits an answer to one folder of the project: the callers or callees
@@ -177,7 +217,13 @@ projects:
     branch: main
 ```
 
-`model` says which model may read the files of a project. See [Models](#models).
+`model` says which model may read the files of a project. See [Models](#models). A store may also
+hold groups of its projects; a group may only name projects the store lists:
+
+```yaml
+groups:
+  shop: [core, app]
+```
 
 Each computer keeps its own data in `~/.sharedgraph`, or in `SHAREDGRAPH_HOME`. The store of a
 project is the repository `graphs` of its owner, looked up from its group to the top group.
@@ -193,6 +239,18 @@ engines:
 
 The path of an engine must be absolute. Do not put passwords or tokens in a URL: use a Git
 credential helper or SSH.
+
+### Local counts
+
+`sharedgraph stats` shows how many questions were asked of each project, by command, and the size
+and age of the graph last used. The counts are kept in `stats.json` in the Sharedgraph home folder
+and are never sent anywhere. They hold project names, but no question and no symbol name.
+`stats --reset` deletes them, and this in `config.yml` turns them off:
+
+```yaml
+version: 1
+stats: false
+```
 
 ## Models
 
@@ -332,6 +390,7 @@ added by hand to any client that starts such servers.
 | --- | --- |
 | `callers`, `calls` | `name`, `deep`, `tests`, `limit` (at most 200), `within`, `cwd` |
 | `path` | `from`, `to`, `within`, `cwd` |
+| `impact` | `name`, `group`, `depth` (at most 20), `limit` (at most 200), `within`, `cwd` |
 | `status` | `cwd` |
 
 The tools answer with the same text as the commands, cut at 40,000 characters, and change nothing in

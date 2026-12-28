@@ -32,6 +32,8 @@ export interface StoreConfig {
   signatures?: SignaturePolicy;
   /** Fingerprints of secret findings that may be published. */
   allow?: string[];
+  /** Named sets of projects, by group name. */
+  groups?: Record<string, string[]>;
 }
 
 /** The content of `config.yml` in the Sharedgraph home folder. */
@@ -44,4 +46,6 @@ export interface UserConfig {
   engines?: Record<string, string>;
   /** Signing key, trusted signers and signature policies. */
   signing?: SigningConfig;
+  /** `false` turns off the local counts that `stats` shows. */
+  stats?: boolean;
 }

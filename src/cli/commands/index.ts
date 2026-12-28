@@ -8,7 +8,9 @@ import { publish } from './publish.js';
 import { pull } from './pull.js';
 import { remove } from './remove.js';
 import { sync } from './sync.js';
-import { callees, callers, path } from './query.js';
+import { groupAdd, groupList, groupRemove } from './group.js';
+import { callees, callers, impact, path } from './query.js';
+import { stats } from './stats.js';
 import { setup } from './setup.js';
 import { status } from './status.js';
 import { uninstall } from './uninstall.js';
@@ -22,6 +24,9 @@ export const commands: readonly Command[] = [
   init,
   add,
   remove,
+  groupList,
+  groupAdd,
+  groupRemove,
   build,
   publish,
   sync,
@@ -32,6 +37,8 @@ export const commands: readonly Command[] = [
   callers,
   callees,
   path,
+  impact,
+  stats,
   mcp,
   measure,
   sessionStart,

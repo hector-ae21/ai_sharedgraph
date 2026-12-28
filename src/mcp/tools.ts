@@ -1,4 +1,4 @@
-import { callees, callers, path } from '../cli/commands/query.js';
+import { callees, callers, impact, path } from '../cli/commands/query.js';
 import { status } from '../cli/commands/status.js';
 import { errorLines } from '../cli/report.js';
 import { keepPrivate } from '../core/private.js';
@@ -13,10 +13,11 @@ import type {
 } from '../types/index.js';
 
 const MAX_LIMIT = 200;
+const MAX_DEPTH = 20;
 const MAX_ARGUMENT = 1000;
 const MAX_OUTPUT = 40_000;
 
-const commands: Record<string, Command> = { callers, calls: callees, path, status };
+const commands: Record<string, Command> = { callers, calls: callees, path, impact, status };
 
 const text = (description: string): ToolProperty => ({ type: 'string', description });
 const flag = (description: string): ToolProperty => ({ type: 'boolean', description });
@@ -62,6 +63,26 @@ export const tools: readonly ToolDefinition[] = [
     description: 'Shows the shortest chain of calls from one function to another.',
     properties: { from: text('Start function.'), to: text('End function.'), within, cwd },
     required: ['from', 'to'],
+  },
+  {
+    name: 'impact',
+    title: 'Who is affected by a change',
+    description:
+      'Lists who is affected by changing a function or type: callers by distance, tests apart, and with group the other projects of a group.',
+    properties: {
+      name: callArguments['name'] as ToolProperty,
+      group: text('Group of the store whose other projects are read too.'),
+      depth: {
+        type: 'integer',
+        description: 'Furthest step to follow (default: 5).',
+        minimum: 1,
+        maximum: MAX_DEPTH,
+      },
+      limit: callArguments['limit'] as ToolProperty,
+      within,
+      cwd,
+    },
+    required: ['name'],
   },
   {
     name: 'status',

@@ -251,6 +251,19 @@ export class Search {
   }
 
   /**
+   * Whether a line belongs to the tests of the project.
+   *
+   * @param file - Path relative to the project root, with `/`.
+   * @param line - Line, starting at 1.
+   * @returns Whether the file is a test or the line is compiled only for tests.
+   */
+  async isTest(file: string, line: number): Promise<boolean> {
+    if (isTestPath(file)) return true;
+    const source = await this.repository.read(file);
+    return source !== null && inRanges(source, line);
+  }
+
+  /**
    * Whether the time budget is spent. Once it is, the search counts as truncated.
    *
    * @returns Whether to stop.

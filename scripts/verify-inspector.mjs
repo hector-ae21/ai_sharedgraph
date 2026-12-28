@@ -27,7 +27,7 @@ try {
   for (const era of ['legacy', 'modern']) {
     const listed = inspect(era, 'tools/list', '--strict');
     const names = listed.tools.map((tool) => tool.name).join(' ');
-    expect(names === 'callers calls path status', `${era}: tools/list gave ${names}`);
+    expect(names === 'callers calls path impact status', `${era}: tools/list gave ${names}`);
     expect(
       listed.tools.every((tool) => tool.annotations.readOnlyHint === true),
       `${era}: a tool is not marked read-only`,
@@ -35,6 +35,7 @@ try {
     answers(era, 'callers', ['name=helper'], /main src\/app\.js:3/);
     answers(era, 'calls', ['name=main'], /helper src\/app\.js:1/);
     answers(era, 'path', ['from=main', 'to=helper'], /path from main to helper/);
+    answers(era, 'impact', ['name=helper'], /1 main src\/app\.js:3/);
     answers(era, 'status', [], /^project: example\.invalid\/acme\/app at /);
   }
   console.log(`The server passes ${INSPECTOR} with and without a handshake.`);

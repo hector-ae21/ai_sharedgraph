@@ -29,7 +29,7 @@ test('the handshake revisions are answered with a version both speak', async () 
   const { result } = await server.request('tools/list');
   assert.deepEqual(
     result.tools.map((entry: { name: string }) => entry.name),
-    ['callers', 'calls', 'path', 'status'],
+    ['callers', 'calls', 'path', 'impact', 'status'],
   );
   for (const entry of result.tools) {
     assert.equal(entry.annotations.readOnlyHint, true);
@@ -48,7 +48,7 @@ test('the per-request revision needs no handshake', async () => {
   assert.equal(found.cacheScope, 'public');
   assert.equal(found._meta['io.modelcontextprotocol/serverInfo'].name, 'sharedgraph');
   const listed = (await server.request('tools/list', { _meta: meta() })).result;
-  assert.equal(listed.tools.length, 4);
+  assert.equal(listed.tools.length, 5);
   assert.ok(listed.ttlMs > 0);
   const old = await server.request('tools/list', { _meta: meta({}, '1900-01-01') });
   assert.equal(old['error'].code, -32022);
@@ -117,6 +117,10 @@ test('the tools answer as the commands do', async () => {
   assert.match((await call('calls', { name: 'main' })).content[0].text, /helper src\/app\.js:1/);
   const path = await call('path', { from: 'main', to: 'helper', within: 'src' });
   assert.match(path.content[0].text, /path from main to helper within src/);
+  const affected = await call('impact', { name: 'helper', depth: 2 });
+  assert.match(affected.content[0].text, /impact of helper[^]*1 main src\/app\.js:3/);
+  const grouped = await call('impact', { name: 'helper', group: 'none' });
+  assert.equal(grouped.isError, true);
   const status = await call('status');
   assert.equal(status.isError, false);
   assert.match(status.content[0].text, /^project: example\.invalid\/acme\/tools at /);

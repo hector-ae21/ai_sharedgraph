@@ -28,6 +28,12 @@ export const MAX_FILE_BYTES: Readonly<Record<BundleName, number>> = {
 /** Largest accepted size of the graph once decompressed, in bytes. */
 export const MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
 
+/** Most package names `meta.json` holds. */
+export const MAX_PACKAGES = 100;
+
+/** Longest package name `meta.json` holds. */
+export const MAX_PACKAGE_NAME = 200;
+
 const ENGINE_TEXT = /^[\w.+-]{1,64}$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -90,7 +96,8 @@ export function parseMeta(content: Buffer): GraphMeta {
         /^[0-9a-f]{64}$/.test(file.sha256),
     ) &&
     new Set(files.map((file: GraphFile) => file.path)).size === files.length &&
-    files.some((file: GraphFile) => file.path === 'graph.json.gz');
+    files.some((file: GraphFile) => file.path === 'graph.json.gz') &&
+    (value.packages === undefined || isPackages(value.packages));
   if (!valid) throw corrupt('meta.json does not describe a graph');
   return value as unknown as GraphMeta;
 }
@@ -260,6 +267,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isText(value: unknown): boolean {
   return typeof value === 'string' && value.length > 0;
+}
+
+function isPackages(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_PACKAGES &&
+    value.every((name) => isText(name) && (name as string).length <= MAX_PACKAGE_NAME)
+  );
 }
 
 function isEngineText(value: unknown): boolean {
