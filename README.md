@@ -17,7 +17,8 @@ coding agent, without building them again.
 
 - Node.js 24 or newer
 - Git
-- [graphify](https://pypi.org/project/graphifyy/), only on the computers that build graphs
+- An [engine](#engines), only on the computers that build graphs:
+  [graphify](https://pypi.org/project/graphifyy/) by default
 
 ## Quick start
 
@@ -106,9 +107,9 @@ compared with a full build after files change, so Sharedgraph does not use them.
 sharedgraph init https://github.com/acme/graphs.git --ci github
 ```
 
-The job installs Node.js, graphify 0.9.134 and the version of Sharedgraph that wrote it. It
-builds nothing when no branch moved. Running `init --ci` again replaces the file; a file it did
-not write is left alone. GitHub only accepts a workflow from a token with the `workflow` scope.
+The job installs Node.js, the [engines](#engines) the store names and the version of Sharedgraph
+that wrote it. It builds nothing when no branch moved. Running `init --ci` again replaces the
+file, as you have to after changing an engine; a file it did not write is left alone. GitHub only accepts a workflow from a token with the `workflow` scope.
 
 The job holds no token, only the names of the variables that do:
 
@@ -252,10 +253,60 @@ version: 1
 stats: false
 ```
 
+## Engines
+
+The engine reads the sources and makes the graph. `graphify` is the default. Name another one for
+a store or for one project in `sharedgraph.yml`, and run `sync --full` to publish again:
+
+```yaml
+defaults:
+  engine: graphify
+projects:
+  app:
+    url: https://github.com/acme/app.git
+    branch: main
+    engine: codebase-memory-mcp
+```
+
+| | graphify | [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) |
+| --- | --- | --- |
+| Supported versions | 0.9.134 and later 0.9.x | 0.13.0 |
+| License | Apache-2.0 | MIT |
+| [Models](#models) | `none`, `local`, `gemini`, `claude` | `none` |
+| Report next to the graph | Yes | No |
+| Links to other packages for `impact --group` | [Some](#impact-and-groups) | None |
+
+Measured on the TypeScript sources of this project, in a Linux x86_64 container, against the calls
+the TypeScript compiler resolves (876 pairs of a calling file and a called function; calls to members
+of interfaces are not counted):
+
+| | graphify 0.9.134 | codebase-memory-mcp 0.13.0 |
+| --- | --- | --- |
+| Calls of the compiler found | 75.6% | 97.0% |
+| Calls in the graph that the compiler confirms | 100% | 98.5% |
+| Build time, three runs | 1.9 to 2.0 s | 2.8 to 6.0 s |
+
+This is one small project in one language, and it measures the graphs, not the answers: the
+queries also read the text of the checkout. The [measurements](#measurements) below were made with
+graphify.
+
+With `codebase-memory-mcp`:
+
+- Put it on `PATH`, or name it under `engines` in `config.yml`. Only Linux x86_64 has been tried;
+  macOS and Windows have not.
+- It keeps its index in the Sharedgraph home folder, so your own indexes and settings are not
+  used. It allows one cache folder per account at a time: while a session of yours runs it, such as
+  one of a coding agent, `build` fails and says so.
+- It skips the folders it takes for dependencies or build output, such as `node_modules`, `dist`
+  and `vendor`, also when they are committed. A `.cbmignore` of the project is honored.
+- A function that is passed as a value, and not called, is not recorded.
+
+To add an engine, see [Adding an engine](docs/adding-an-engine.md).
+
 ## Models
 
-graphify reads code on the computer that builds. A model, when the project names one, reads the
-documents, papers and images of the project.
+The engine reads code on the computer that builds. With graphify, a model, when the project names
+one, reads the documents, papers and images of the project.
 
 | `model` | Who reads the files | Needs |
 | --- | --- | --- |
@@ -472,6 +523,7 @@ Method, raw runs, every table and the limits are in [benchmark](benchmark/README
 
 ## Documentation
 
+- [Adding an engine](docs/adding-an-engine.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](.github/SECURITY.md)

@@ -46,7 +46,8 @@ export const init: Command = {
     };
     const owner = ownerOf(url);
     const dryRun = args.flags.has('dry-run');
-    const { prepareGitStore, writeStoreFile } = await import('../../storage/git-store.js');
+    const { openGitStore, prepareGitStore, writeStoreFile } =
+      await import('../../storage/git-store.js');
     const existing = (await prepareGitStore(url, config, { dryRun })) === 'existing';
     if (!dryRun && owner) {
       const user = await readUserConfig();
@@ -62,7 +63,12 @@ export const init: Command = {
         ];
     let ci;
     if (platform) {
-      const job = ciJob(platform, packageVersion());
+      const used = existing ? await (await openGitStore(url)).readConfig() : config;
+      const engines = [
+        used.defaults.engine,
+        ...Object.values(used.projects).flatMap((entry) => entry.engine ?? []),
+      ];
+      const job = ciJob(platform, packageVersion(), engines);
       const state = await writeStoreFile(url, job, { marker: JOB_MARKER, dryRun });
       ci = { platform, state, ...job };
       const verb = dryRun

@@ -1,4 +1,5 @@
-import type { CiJob, CiPlatform } from '../types/index.js';
+import { engineJob } from '../engines/index.js';
+import type { CiJob, CiPlatform, EngineJob } from '../types/index.js';
 
 /** First line of a generated job file, which marks it as safe to replace. */
 export const JOB_MARKER =
@@ -7,9 +8,7 @@ export const JOB_MARKER =
 /** CI systems a job can be written for. */
 export const CI_PLATFORMS: readonly CiPlatform[] = ['github', 'gitlab', 'gitea'];
 
-const ENGINE = 'graphifyy==0.9.134';
 const NODE = '24';
-const PYTHON = '3.13';
 const SETUP_NODE = 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0';
 const SETUP_PYTHON = 'actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0';
 
@@ -58,7 +57,24 @@ function indented(lines: string[], spaces: number): string {
 }
 
 /** GitHub and Gitea share the workflow syntax; only the name of the store token differs. */
-function workflow(version: string, storeToken: string): string {
+function workflow(
+  version: string,
+  storeToken: string,
+  engines: string[],
+  jobs: EngineJob[],
+): string {
+  const python = jobs.find((job) => job.python !== undefined)?.python;
+  const setUp =
+    python === undefined
+      ? ''
+      : `      - uses: ${SETUP_PYTHON}
+        with:
+          python-version: '${python}'
+`;
+  const install = [
+    ...jobs.flatMap((job) => job.workflow),
+    `npm install --global sharedgraph@${version}`,
+  ];
   return `${JOB_MARKER}
 name: Sharedgraph
 
@@ -84,13 +100,9 @@ jobs:
       - uses: ${SETUP_NODE}
         with:
           node-version: ${NODE}
-      - uses: ${SETUP_PYTHON}
-        with:
-          python-version: '${PYTHON}'
-      - name: Install graphify and Sharedgraph
+${setUp}      - name: Install ${engines.join(', ')} and Sharedgraph
         run: |
-          python -m pip install ${ENGINE}
-          npm install --global sharedgraph@${version}
+${indented(install, 10)}
       - name: Sync
         shell: bash
         env:
@@ -105,14 +117,10 @@ ${indented(SYNC, 10)}
 `;
 }
 
-function pipeline(version: string): string {
+function pipeline(version: string, jobs: EngineJob[]): string {
   const script = [
     'set -euo pipefail',
-    'apt-get update',
-    'apt-get install -y --no-install-recommends python3-venv',
-    'python3 -m venv /opt/graphify',
-    `/opt/graphify/bin/pip install ${ENGINE}`,
-    'export PATH="/opt/graphify/bin:$PATH"',
+    ...jobs.flatMap((job) => job.pipeline),
     `npm install --global sharedgraph@${version}`,
     'export STORE_SERVER="$CI_SERVER_URL" STORE_REPOSITORY="$CI_PROJECT_PATH"',
     'export STORE_TOKEN="$SHAREDGRAPH_STORE_TOKEN"',
@@ -143,22 +151,30 @@ ${indented(script, 6)}
  *
  * @param platform - The CI system.
  * @param version - Version of Sharedgraph the job installs.
+ * @param engines - Ids of the engines the store uses.
  * @returns Where the file goes and what it holds.
+ * @throws {@link SharedgraphError} `engine.missing` for an unknown engine.
  */
-export function ciJob(platform: CiPlatform, version: string): CiJob {
+export function ciJob(
+  platform: CiPlatform,
+  version: string,
+  engines: string[] = ['graphify'],
+): CiJob {
+  const ids = [...new Set(engines)].sort();
+  const jobs = ids.map(engineJob);
   switch (platform) {
     case 'github':
       return {
         path: '.github/workflows/sharedgraph.yml',
-        content: workflow(version, 'github.token'),
+        content: workflow(version, 'github.token', ids, jobs),
       };
     case 'gitea':
       return {
         path: '.gitea/workflows/sharedgraph.yml',
-        content: workflow(version, 'secrets.GITEA_TOKEN'),
+        content: workflow(version, 'secrets.GITEA_TOKEN', ids, jobs),
       };
     case 'gitlab':
-      return { path: '.gitlab-ci.yml', content: pipeline(version) };
+      return { path: '.gitlab-ci.yml', content: pipeline(version, jobs) };
   }
 }
 

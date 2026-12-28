@@ -7,6 +7,24 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+Stores and graphs of earlier versions stay valid, and earlier versions can read and query graphs
+made by the new engine. They cannot build or sync a project whose `engine` is
+`codebase-memory-mcp`: it fails with `engine.missing`. Run `init --ci` again when a store starts
+using it.
+
+### Added
+
+- The engine `codebase-memory-mcp` 0.13.0, chosen with `engine` in `sharedgraph.yml`. It uses no
+  model and writes no report.
+- A contract suite every engine passes, and a guide to add one.
+
+### Changed
+
+- `doctor` checks the engine of the current project, not always graphify.
+- `init --ci` writes a job that installs the engines the store names.
+
 ## [0.5.0] - 2026-12-28
 
 A store that has `groups` needs Sharedgraph 0.5.0 on every computer that reads it: earlier versions
