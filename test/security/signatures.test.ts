@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { writeUserConfig } from '../../src/core/config.js';
@@ -56,6 +57,16 @@ test('a signed graph is accepted from a trusted signer', async () => {
   assert.equal((await pullGraph(ID, { store }))?.updated, false);
   assert.deepEqual(await problems(repository, { signers }), []);
   assert.deepEqual(await problems(repository, {}), ['signature.untrusted']);
+});
+
+test('publishing signs with a key given from the home folder', async () => {
+  const { store } = await setup('require');
+  mkdirSync(homedir(), { recursive: true });
+  copyFileSync(trusted.path, join(homedir(), 'signing-key'));
+  await configure({ key: '~/signing-key', signers });
+  await publishGraph(store, 'app', await build());
+  assert.equal((await store.find('app'))!.signed, true);
+  assert.equal((await pullGraph(ID, { store }))?.warning, undefined);
 });
 
 test('require keeps out unsigned and untrusted graphs, warn says so', async () => {

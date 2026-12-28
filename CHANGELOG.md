@@ -7,6 +7,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-28
+
+### Fixed
+
+- `signing.key` in `config.yml` takes a path that starts with `~/`, as the documentation says.
+
 ## [1.0.0] - 2026-12-28
 
 The first stable version. Stores, graphs, configuration files, agent setups and scheduled jobs of

@@ -12,7 +12,7 @@ import type {
   UserConfig,
 } from '../types/index.js';
 import { SharedgraphError } from './errors.js';
-import { PRIVATE_FOLDER, home } from './paths.js';
+import { PRIVATE_FOLDER, home, keyPath } from './paths.js';
 import { clean } from './text.js';
 
 /** Model policies, from the most to the least private. */
@@ -303,8 +303,11 @@ function signing(value: unknown, at: string): SigningConfig {
   const source = mapping(value, at, ['key', 'policy', 'policies', 'signers']);
   const result: SigningConfig = {};
   if (source.key !== undefined) {
-    if (typeof source.key !== 'string' || !isAbsolute(source.key)) {
-      throw wrong(`${at}.key`, 'must be the absolute path of an SSH key');
+    if (typeof source.key !== 'string' || keyPath(source.key) === undefined) {
+      throw wrong(
+        `${at}.key`,
+        'must be an absolute path, or one that starts with ~/, of an SSH key',
+      );
     }
     result.key = source.key;
   }
