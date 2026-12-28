@@ -8,7 +8,7 @@ import { ciJob } from '../../src/ci/jobs.js';
 import { packageVersion } from '../../src/core/version.js';
 import { bare } from '../storage/fixtures.js';
 import { folder, gitIn } from '../support/sandbox.js';
-import { cli, refuse } from '../sync/fixtures.js';
+import { cli, refuse, storeOf } from '../sync/fixtures.js';
 
 const PATHS = {
   github: '.github/workflows/sharedgraph.yml',
@@ -175,4 +175,22 @@ test('the job writes the signing key to a file only when it is given one', () =>
   };
   assert.equal(written('a\r\nb'), 'a \\n b \\n');
   assert.equal(written(''), '');
+});
+
+test('the job installs the engines the store uses', async () => {
+  const store = await storeOf(['app'], { engine: 'codebase-memory-mcp' });
+  assert.equal((await cli(['init', store, '--ci', 'github'])).code, 0);
+  const both = show(store, PATHS.github);
+  assert.match(both, /Install codebase-memory-mcp, graphify and Sharedgraph/);
+  assert.match(both, /sha256sum -c -/);
+  assert.match(both, />> "\$GITHUB_PATH"/);
+  assert.ok(both.includes('graphifyy==0.9.134'));
+  assert.ok(parse(both));
+  for (const platform of ['github', 'gitlab', 'gitea'] as const) {
+    const { content } = ciJob(platform, '0.6.0', ['codebase-memory-mcp']);
+    assert.ok(content.includes('/releases/download/v0.13.0/'));
+    assert.doesNotMatch(content, /graphifyy|setup-python|python/);
+    assert.ok(parse(content));
+  }
+  assert.throws(() => ciJob('github', '0.6.0', ['other']), { code: 'engine.missing' });
 });

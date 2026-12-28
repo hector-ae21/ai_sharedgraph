@@ -25,6 +25,10 @@ Node.js 24 and 26. Tests set `SHAREDGRAPH_HOME` and the home folder to temporary
 no network. `npm run test:inspector`, part of `verify`, checks the MCP server with the official
 inspector, which npm downloads the first time.
 
+The tests that need an engine run when `SHAREDGRAPH_TEST_GRAPHIFY` or
+`SHAREDGRAPH_TEST_CODEBASE_MEMORY` names its program. See
+[Adding an engine](docs/adding-an-engine.md).
+
 ## Code
 
 - The only comments are TSDoc on declarations, saying what the caller can rely on.

@@ -1,12 +1,20 @@
 import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { isIP } from 'node:net';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { longPathHint, SharedgraphError } from '../core/errors.js';
+import { dirname, join, resolve } from 'node:path';
+import { SharedgraphError } from '../core/errors.js';
 import { MODEL_POLICIES } from '../core/config.js';
 import { run } from '../core/exec.js';
 import { home } from '../core/paths.js';
-import { clean, redact } from '../core/text.js';
-import type { BuildRequest, BuildResult, Engine, ModelPolicy, RunResult } from '../types/index.js';
+import { clean } from '../core/text.js';
+import type {
+  BuildRequest,
+  BuildResult,
+  Engine,
+  EngineJob,
+  ModelPolicy,
+  RunResult,
+} from '../types/index.js';
+import { engineFailed, prepareBuild } from './common.js';
 
 const MINIMUM = [0, 9, 134] as const;
 const BUILD_TIMEOUT_MS = 30 * 60 * 1000;
@@ -28,6 +36,20 @@ const BACKEND: Readonly<Record<Exclude<ModelPolicy, 'none'>, string>> = {
   claude: 'claude',
 };
 const PROXY = /^(?:http|https|all|no)_proxy$/i;
+const PACKAGE = 'graphifyy==0.9.134';
+
+/** How a scheduled job installs graphify. */
+export const GRAPHIFY_JOB: EngineJob = {
+  python: '3.13',
+  workflow: [`python -m pip install ${PACKAGE}`],
+  pipeline: [
+    'apt-get update',
+    'apt-get install -y --no-install-recommends python3-venv',
+    'python3 -m venv /opt/graphify',
+    `/opt/graphify/bin/pip install ${PACKAGE}`,
+    'export PATH="/opt/graphify/bin:$PATH"',
+  ],
+};
 
 /**
  * The graphify engine.
@@ -75,25 +97,11 @@ export function createGraphifyEngine(
       );
     }
     if (request.model === 'local') localEndpoint();
-    const source = resolve(request.source);
-    const output = resolve(request.output);
-    const inside = relative(source, output);
-    if (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)) {
-      throw new SharedgraphError('engine.failed', 'The output folder is inside the sources.');
-    }
-    const found = await detect();
-    if (!found) {
-      throw new SharedgraphError('engine.missing', 'graphify was not found.', {
-        hint: INSTALL_HINT,
-      });
-    }
-    if (!supported(found.version)) {
-      throw new SharedgraphError(
-        'engine.unsupported',
-        `graphify ${found.version} is not supported.`,
-        { hint: INSTALL_HINT },
-      );
-    }
+    const { source, output } = await prepareBuild(
+      { id: 'graphify', detect, supported },
+      request,
+      INSTALL_HINT,
+    );
     await mkdir(output, { recursive: true });
     const invoke = async (args: string[], model: ModelPolicy): Promise<RunResult> => {
       try {
@@ -103,7 +111,7 @@ export function createGraphifyEngine(
           timeoutMs: BUILD_TIMEOUT_MS,
         });
       } catch (error) {
-        throw failed(error instanceof Error ? error.message : String(error));
+        throw engineFailed('graphify', error instanceof Error ? error.message : String(error));
       }
     };
     const mode = request.model === 'none' ? ['--code-only'] : ['--backend', BACKEND[request.model]];
@@ -112,7 +120,7 @@ export function createGraphifyEngine(
       ['extract', source, ...mode, '--out', output, '--no-gitignore', ...excludes],
       request.model,
     );
-    if (result.code !== 0) throw failed(result.stderr);
+    if (result.code !== 0) throw engineFailed('graphify', result.stderr);
     const folder = join(output, 'graphify-out');
     const graphFile = join(folder, 'graph.json');
     const counts = await count(graphFile);
@@ -212,15 +220,7 @@ async function count(graphFile: string): Promise<{ nodes: number; edges: number 
       return { nodes: graph.nodes.length, edges: edges.length };
     }
   } catch {
-    throw failed('graph.json is missing or is not JSON');
+    throw engineFailed('graphify', 'graph.json is missing or is not JSON');
   }
-  throw failed('graph.json has no nodes and links');
-}
-
-function failed(detail: string): SharedgraphError {
-  return new SharedgraphError(
-    'engine.failed',
-    `graphify failed: ${redact(clean(detail.trim())).slice(-1500)}`,
-    longPathHint(detail),
-  );
+  throw engineFailed('graphify', 'graph.json has no nodes and links');
 }

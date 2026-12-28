@@ -1,4 +1,4 @@
-import { readUserConfig } from '../../core/config.js';
+import { buildSettings, readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
 import { home } from '../../core/paths.js';
@@ -7,6 +7,7 @@ import { currentProject } from '../../core/project.js';
 import { rememberRoot } from '../../core/roots.js';
 import { clean, plural, redact } from '../../core/text.js';
 import type { Command } from '../../types/index.js';
+import { findEntry } from '../shared.js';
 
 interface Check {
   name: string;
@@ -58,14 +59,8 @@ export const doctor: Command = {
     });
     const needsConfig: typeof check = async (name, task) =>
       check(name, configured ? task : async () => warn('not checked until config.yml is fixed'));
-    await needsConfig('engine', async () => {
-      const { getEngine } = await import('../../engines/index.js');
-      const engine = await getEngine('graphify');
-      const found = await engine.detect();
-      if (!found) return warn(`${engine.id} is not installed; it is only needed to build`);
-      const detail = `${engine.id} ${found.version}`;
-      return engine.supported(found.version) ? ok(detail) : warn(`${detail} is not supported`);
-    });
+    const engineAt = checks.length;
+    let engineId = 'graphify';
     await check('agents', async () => {
       const { agents } = await import('../../agents/index.js');
       const found = [];
@@ -91,6 +86,9 @@ export const doctor: Command = {
         const { NOT_FOUND_HINT, resolveStore } = await import('../../storage/resolve.js');
         const store = await resolveStore(project.id, { remote: project.remote });
         if (!store) return warn(`no store was found. ${NOT_FOUND_HINT}`);
+        const listedIn = await store.readConfig().catch(() => undefined);
+        if (listedIn)
+          engineId = buildSettings(listedIn, findEntry(listedIn, project.id)?.entry).engine;
         const graphs = await store.list();
         const broken = graphs.filter(({ meta }) => !meta).map((graph) => graph.project);
         const detail = `${store.url} (${plural(graphs.length, 'graph')})`;
@@ -102,6 +100,15 @@ export const doctor: Command = {
         return local ? ok(`commit ${local.meta.commit.slice(0, 10)}`) : warn('none here yet');
       });
     }
+    await needsConfig('engine', async () => {
+      const { getEngine } = await import('../../engines/index.js');
+      const engine = await getEngine(engineId);
+      const found = await engine.detect();
+      if (!found) return warn(`${engine.id} is not installed; it is only needed to build`);
+      const detail = `${engine.id} ${found.version}`;
+      return engine.supported(found.version) ? ok(detail) : warn(`${detail} is not supported`);
+    });
+    checks.splice(engineAt, 0, ...checks.splice(-1));
     return {
       data: { checks },
       lines: checks.map(({ name, state, detail }) => `${state.padEnd(4)}  ${name}: ${detail}`),

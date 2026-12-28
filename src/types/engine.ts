@@ -33,3 +33,13 @@ export interface Engine {
   /** Builds a graph. */
   build(request: BuildRequest): Promise<BuildResult>;
 }
+
+/** How a scheduled job installs an engine on a Linux runner and puts it on `PATH`. */
+export interface EngineJob {
+  /** Python version a workflow sets up first, when the engine needs Python. */
+  python?: string;
+  /** Lines of a GitHub or Gitea step. `PATH` reaches later steps through `GITHUB_PATH`. */
+  workflow: string[];
+  /** Lines of a GitLab script, run as root in the Node.js image. */
+  pipeline: string[];
+}
