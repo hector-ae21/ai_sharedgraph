@@ -79,7 +79,7 @@ test('a page lists every project and holds the graphs that can be read', async (
   const html = readFileSync(join(out, 'index.html'), 'utf8');
   assert.match(html, /<meta name="robots" content="noindex">/);
   assert.match(html, /default-src 'none'; script-src 'self'; style-src 'self'/);
-  assert.doesNotMatch(html, /<script>|<style|\son[a-z]+=|https?:/);
+  assert.doesNotMatch(html, /<script>|<style|\son[a-z]+=|https?:/i);
   for (const [, file] of html.matchAll(/(?:src|href)="((?:assets|data)\/[^"?]+)/g)) {
     assert.ok(existsSync(join(out, file as string)), file);
   }
