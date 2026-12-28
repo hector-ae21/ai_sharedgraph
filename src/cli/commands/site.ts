@@ -40,7 +40,8 @@ async function storeOf(context: CommandContext): Promise<Store> {
   return openGitStore(url);
 }
 
-function projectLine({ name, state, problem, commit, nodes, edges }: SiteProject): string {
+function projectLine(listed: SiteProject): string {
+  const { project: name, state, problem, commit, nodes, edges } = listed;
   if (state === 'published') {
     return `published ${name} ${shortCommit(commit ?? '')}: ${plural(nodes ?? 0, 'node')}, ${plural(edges ?? 0, 'edge')}`;
   }
@@ -49,7 +50,7 @@ function projectLine({ name, state, problem, commit, nodes, edges }: SiteProject
 
 export const site: Command = {
   name: 'site',
-  usage: 'site [--out <folder>] [--project <name>] [--store <url>] [--dry-run]',
+  usage: 'site [--out <folder>] [--project <name>]... [--store <url>] [--dry-run]',
   summary: 'Write a static web page of a store and its graphs',
   options: {
     out: {

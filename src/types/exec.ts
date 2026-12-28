@@ -10,6 +10,10 @@ export interface RunOptions {
   timeoutMs?: number;
   /** Largest accepted size of each output stream in bytes. */
   maxBytes?: number;
+  /** Ends the program when it aborts. */
+  signal?: AbortSignal;
+  /** Set for a Git command that has to reach a remote. */
+  remote?: boolean;
 }
 
 /** Outcome of a process run. */

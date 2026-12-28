@@ -84,3 +84,11 @@ export interface VerifiedGraph {
   /** Everything that is wrong; empty when the graph passed. */
   problems: VerifyProblem[];
 }
+
+/** What was noted about the signature of a copy of a graph when it was fetched. */
+export interface CopyTrust {
+  /** The trusted signer whose signature was verified, and the key it had. */
+  verified?: { signer: string; key: string };
+  /** The signature policy the store asked for. */
+  storePolicy?: SignaturePolicy;
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "added": "# Added by sharedgraph setup.\n[mcp_servers.sharedgraph]\ncommand = \"{{NODE:2}}\"\nargs = [\"{{BIN:2}}\", \"mcp\"]\n",
+    "createdContainer": false,
+    "agent": "codex",
+    "file": "{{USER:1}}/{{DOT:0}}codex/config.toml",
+    "entry": {
+      "command": "{{NODE:1}}",
+      "args": [
+        "{{BIN:1}}",
+        "mcp"
+      ]
+    },
+    "createdFile": true,
+    "createdFolder": false
+  },
+  {
+    "added": "\n  \"mcpServers\": {\n    \"sharedgraph\": {\n      \"type\": \"stdio\",\n      \"command\": \"{{NODE:2}}\",\n      \"args\": [\n        \"{{BIN:2}}\",\n        \"mcp\"\n      ]\n    }\n  }\n",
+    "createdContainer": true,
+    "agent": "cursor",
+    "file": "{{USER:1}}/.cursor/mcp.json",
+    "entry": {
+      "type": "stdio",
+      "command": "{{NODE:1}}",
+      "args": [
+        "{{BIN:1}}",
+        "mcp"
+      ]
+    },
+    "createdFile": true,
+    "createdFolder": false
+  },
+  {
+    "added": "\n  \"mcpServers\": {\n    \"sharedgraph\": {\n      \"type\": \"local\",\n      \"command\": \"{{NODE:2}}\",\n      \"args\": [\n        \"{{BIN:2}}\",\n        \"mcp\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n",
+    "createdContainer": true,
+    "agent": "copilot",
+    "file": "{{USER:1}}/.copilot/mcp-config.json",
+    "entry": {
+      "type": "local",
+      "command": "{{NODE:1}}",
+      "args": [
+        "{{BIN:1}}",
+        "mcp"
+      ],
+      "tools": [
+        "*"
+      ]
+    },
+    "createdFile": true,
+    "createdFolder": true
+  }
+]

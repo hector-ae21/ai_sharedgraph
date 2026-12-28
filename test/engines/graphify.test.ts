@@ -29,7 +29,7 @@ const request = (model: string) => ({
   source: folder(),
   output: folder(),
   model: model as ModelPolicy,
-  exclude: ['*.svg', 'dist/**'],
+  exclude: ['*.svg', 'dist/**', '-h'],
 });
 
 test('keys reach graphify only when the policy allows the model', async (t) => {
@@ -44,10 +44,11 @@ test('keys reach graphify only when the policy allows the model', async (t) => {
   };
   const local = await extract('none');
   assert.ok(local.args.includes('--code-only'));
-  assert.deepEqual(local.args.slice(-4), ['--exclude', '*.svg', '--exclude', 'dist/**']);
+  assert.deepEqual(local.args.slice(-3), ['--exclude=*.svg', '--exclude=dist/**', '--exclude=-h']);
   for (const name of names) assert.equal(local.env[name], undefined);
   const gemini = await extract('gemini');
   assert.deepEqual(gemini.args.slice(2, 4), ['--backend', 'gemini']);
+  assert.equal(local.env.GRAPHIFY_NO_AUTO_REFRESH, '1');
   assert.equal(gemini.env.GEMINI_API_KEY, 'secret');
   assert.equal(gemini.env.ANTHROPIC_API_KEY, undefined);
 });
@@ -130,7 +131,7 @@ test(
       name: 'real',
       key: 'example.invalid/acme/real',
     };
-    const settings = { engine: 'graphify', model: 'none' as const, exclude: ['dist/**'] };
+    const settings = { engine: 'graphify', model: 'none' as const, exclude: ['dist/**', '-h'] };
     const build = () => buildGraph({ id, root, ref: 'HEAD' }, settings, engine);
     const first = await untouched(root, build);
     const graph = JSON.parse(

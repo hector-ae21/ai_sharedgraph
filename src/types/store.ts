@@ -29,13 +29,15 @@ export interface Store {
   /** The graph of a project, or `null` when none is published. */
   find(project: string): Promise<StoredGraph | null>;
   /**
-   * Downloads and verifies the graph of a project into `destination`. `accept`
-   * sees the files before they are put there; when it throws, nothing is.
+   * Downloads and verifies the graph of a project into `destination`.
+   * `authenticate` sees the metadata before the graph is expanded and `accept`
+   * the verified files before they are put there; when either throws, nothing is.
    */
   fetch(
     project: string,
     destination: string,
     accept?: (dir: string, meta: GraphMeta) => Promise<void>,
+    authenticate?: (dir: string, meta: GraphMeta) => Promise<void>,
   ): Promise<GraphBundle>;
   /**
    * Publishes a graph, with the signature of its `meta.json` when there is one,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/hector-ae21/ai_sharedgraph/v0.x/schemas/sharedgraph.schema.json",
+  "$id": "https://raw.githubusercontent.com/hector-ae21/ai_sharedgraph/v1.x/schemas/sharedgraph.schema.json",
   "title": "sharedgraph.yml",
   "type": "object",
   "additionalProperties": false,

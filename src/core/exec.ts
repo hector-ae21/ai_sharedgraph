@@ -1,12 +1,17 @@
 import { spawn } from 'node:child_process';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import type { RunOptions, RunResult } from '../types/index.js';
 import { longPathHint, SharedgraphError } from './errors.js';
 import { findExecutable } from './executable.js';
 import type { Executable } from './executable.js';
+import { home } from './paths.js';
 import { clean, redact } from './text.js';
 
 const MAX_BYTES = 64 * 1024 * 1024;
+const LOCAL_TIMEOUT_MS = 60_000;
+const MINIMUM_GIT = [2, 38] as const;
+const SECRET_VARIABLE =
+  /^(?:(?:SHAREDGRAPH_)?(?:STORE_TOKEN|SIGNING_KEY)|SHAREDGRAPH_READ_TOKEN|GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+))$/i;
 const INHERITED_GIT = [
   'GIT_DIR',
   'GIT_WORK_TREE',
@@ -17,6 +22,21 @@ const INHERITED_GIT = [
 ];
 
 const found = new Map<string, Executable | null>();
+const gitChecks = new Map<string, Promise<SharedgraphError | null>>();
+
+/**
+ * Removes from a program the tokens, the signing key and the Git settings a
+ * scheduled job holds.
+ *
+ * @returns The variables to unset, for the `env` of {@link run}.
+ */
+export function withoutSecrets(): Record<string, undefined> {
+  return Object.fromEntries(
+    Object.keys(process.env)
+      .filter((name) => SECRET_VARIABLE.test(name))
+      .map((name) => [name, undefined]),
+  );
+}
 
 /**
  * Keeps Windows from looking for programs in the current folder, for this
@@ -89,13 +109,55 @@ export function runDetached(
 }
 
 /**
+ * Whether the Git on `PATH` is older than the one Sharedgraph needs, asked once
+ * for each `PATH`.
+ *
+ * @returns The error that names the version found, or `null` when it is recent
+ * enough or cannot be read, which leaves the next call to report why.
+ */
+export function outdatedGit(): Promise<SharedgraphError | null> {
+  const key = process.env.PATH ?? process.env.Path ?? '';
+  let check = gitChecks.get(key);
+  if (!check) {
+    check = start('git', ['--version'], { timeoutMs: LOCAL_TIMEOUT_MS }, { ...process.env }).then(
+      (result) => tooOld(result.stdout.toString('utf8')),
+      () => {
+        gitChecks.delete(key);
+        return null;
+      },
+    );
+    gitChecks.set(key, check);
+  }
+  return check;
+}
+
+function tooOld(output: string): SharedgraphError | null {
+  const [, major, minor, rest = ''] = /^git version (\d+)\.(\d+)(\.\d+)?/.exec(output) ?? [];
+  const [needed, needs] = MINIMUM_GIT;
+  if (major === undefined) return null;
+  if (Number(major) > needed || (Number(major) === needed && Number(minor) >= needs)) return null;
+  return new SharedgraphError(
+    'git.failed',
+    `Git ${major}.${minor}${rest} is too old: Sharedgraph needs ${needed}.${needs} or newer.`,
+    { hint: 'Update Git.' },
+  );
+}
+
+/**
  * Runs Git in a way that never prompts, the credential manager included, never takes optional locks and ignores
  * a repository inherited from the environment.
+ *
+ * Unless `remote` is set, Git also stays on this computer and only reads: no
+ * transport and no fetch of a missing object, no hook, no refresh of the index by
+ * `diff`, no recursion into submodules, and a time limit of a minute by default.
+ * It needs Git 2.38 or newer.
  *
  * @param args - Arguments of `git`.
  * @param options - As for {@link run}.
  * @returns The exit code and both outputs.
- * @throws When Git cannot be started, exceeds the time limit or writes too much.
+ * @throws When Git cannot be started, exceeds the time limit or writes too much,
+ * and {@link SharedgraphError} `git.failed` when it is too old for a call that is
+ * not `remote`.
  */
 export function runGit(args: string[], options: RunOptions = {}): Promise<RunResult> {
   const env: NodeJS.ProcessEnv = { ...process.env };
@@ -108,7 +170,20 @@ export function runGit(args: string[], options: RunOptions = {}): Promise<RunRes
     ...options.env,
   });
   const safe = ['-c', 'core.fsmonitor=false', '-c', 'safe.bareRepository=explicit'];
-  return start('git', [...safe, ...args], options, env);
+  if (options.remote) return start('git', [...safe, ...args], options, env);
+  Object.assign(env, { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' });
+  safe.push(
+    '-c',
+    `core.hooksPath=${join(home(), 'no-hooks')}`,
+    '-c',
+    'diff.autoRefreshIndex=false',
+    '-c',
+    'submodule.recurse=false',
+  );
+  return outdatedGit().then((outdated) => {
+    if (outdated) throw outdated;
+    return start('git', [...safe, ...args], { timeoutMs: LOCAL_TIMEOUT_MS, ...options }, env);
+  });
 }
 
 /**
@@ -125,6 +200,7 @@ export async function git(args: string[], options: RunOptions = {}): Promise<str
   try {
     result = await runGit(args, options);
   } catch (error) {
+    if (error instanceof SharedgraphError) throw error;
     throw new SharedgraphError(
       'git.failed',
       `git ${name} could not run: ${readable(error instanceof Error ? error.message : String(error))}`,
@@ -200,6 +276,9 @@ function start(
       failure ??= error;
       child.kill('SIGKILL');
     };
+    const aborted = (): void => stop(new Error(`${command} was stopped`));
+    if (options.signal?.aborted) aborted();
+    options.signal?.addEventListener('abort', aborted, { once: true });
     const timer =
       options.timeoutMs === undefined
         ? undefined

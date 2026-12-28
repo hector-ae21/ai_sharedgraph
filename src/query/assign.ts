@@ -56,9 +56,15 @@ const COMMON_METHODS = new Set(
  * @param site - The call.
  * @param candidates - Every definition with that name.
  * @param types - Parents of each type, and the names of all types.
+ * @param expired - Whether to stop walking the types.
  * @returns The assignment.
  */
-export function assign(site: CallSite, candidates: Definition[], types: TypeIndex): Assignment {
+export function assign(
+  site: CallSite,
+  candidates: Definition[],
+  types: TypeIndex,
+  expired: () => boolean = () => false,
+): Assignment {
   const { receiver, source, file, enclosing } = site;
   const language = source.language;
   const imported = imports(source.text, language);
@@ -79,7 +85,7 @@ export function assign(site: CallSite, candidates: Definition[], types: TypeInde
     const own = enclosing?.owner;
     if (own) {
       const from = receiver.kind === 'parent' ? types.parents(own) : [own];
-      const found = inTypes(methods, from, types);
+      const found = inTypes(methods, from, types, expired);
       if (found.length) return only(found, file);
     }
     return only(methods, file);
@@ -89,7 +95,7 @@ export function assign(site: CallSite, candidates: Definition[], types: TypeInde
   const entry = imported.get(receiver.name);
   if (receiver.kind === 'type') {
     const name = entry?.original ?? receiver.name;
-    const found = inTypes(methods, [name], types);
+    const found = inTypes(methods, [name], types, expired);
     if (found.length) return only(found, file);
     const inModule = free.filter((definition) =>
       matchesModule(definition.file, `${entry?.module ?? ''}/${name}`, file, language),
@@ -106,7 +112,7 @@ export function assign(site: CallSite, candidates: Definition[], types: TypeInde
   }
   const declared = typesOf(receiver.name, source.lines, types, imported);
   if (declared.length) {
-    const found = inTypes(methods, declared, types);
+    const found = inTypes(methods, declared, types, expired);
     return found.length ? only(found, file) : 'unresolved';
   }
   return guess(methods, site.name);
@@ -149,14 +155,26 @@ export class TypeIndex {
   }
 }
 
-function inTypes(methods: Definition[], names: string[], types: TypeIndex): Definition[] {
-  const seen = new Set<string>();
-  let level = names;
-  while (level.length) {
-    const found = methods.filter((definition) => level.includes(definition.owner as string));
+/** The methods of the nearest types that have any, each type visited once. */
+function inTypes(
+  methods: Definition[],
+  names: string[],
+  types: TypeIndex,
+  expired: () => boolean,
+): Definition[] {
+  const seen = new Set(names);
+  let level = new Set(names);
+  while (level.size && !expired()) {
+    const found = methods.filter((definition) => level.has(definition.owner as string));
     if (found.length) return found;
-    for (const name of level) seen.add(name);
-    level = level.flatMap((name) => types.parents(name)).filter((name) => !seen.has(name));
+    const next = new Set<string>();
+    for (const name of level) {
+      for (const parent of types.parents(name)) {
+        if (!seen.has(parent)) next.add(parent);
+        seen.add(parent);
+      }
+    }
+    level = next;
   }
   return [];
 }

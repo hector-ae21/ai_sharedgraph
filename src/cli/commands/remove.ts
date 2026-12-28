@@ -62,7 +62,7 @@ export const remove: Command = {
       ...(graph && keep ? [`The graph of ${name} stays in the store`] : []),
     ];
     return {
-      data: { dryRun, store: store.url, name, unlisted: listed, graphDeleted: deleted },
+      data: { dryRun, store: store.url, project: name, unlisted: listed, graphDeleted: deleted },
       lines: parts,
     };
   },

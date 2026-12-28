@@ -16,6 +16,8 @@ export interface OptionSpec {
   type: 'boolean' | 'string';
   /** Whether it may be given more than once. */
   multiple?: boolean;
+  /** Other names that select it, kept for command lines written for them. */
+  aliases?: readonly string[];
   /** What stands for its value in the help, as `<name>`. */
   value?: string;
   /** One line of the help that says what it does. */

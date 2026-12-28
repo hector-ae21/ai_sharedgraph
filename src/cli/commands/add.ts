@@ -18,6 +18,7 @@ async function defaultBranch(url: string): Promise<string> {
       cwd: home(),
       env: { GIT_CEILING_DIRECTORIES: dirname(home()) },
       timeoutMs: 30_000,
+      remote: true,
     });
   } catch (error) {
     throw new SharedgraphError('git.failed', (error as Error).message, { hint, cause: error });
@@ -29,7 +30,7 @@ async function defaultBranch(url: string): Promise<string> {
 
 export const add: Command = {
   name: 'add',
-  usage: 'add <repo-url> [--branch <name>] [--model <policy>] [--exclude <pattern>] [--dry-run]',
+  usage: 'add <repo-url> [--branch <name>] [--model <policy>] [--exclude <pattern>]... [--dry-run]',
   summary: 'List a project in its store',
   options: {
     branch: {
@@ -94,7 +95,7 @@ export const add: Command = {
     if (!dryRun) await store.writeConfig(next, `${previous ? 'update' : 'add'} ${name}`);
     const verb = previous ? 'update' : 'add';
     return {
-      data: { dryRun, store: store.url, name, entry, updated: previous !== undefined },
+      data: { dryRun, store: store.url, project: name, entry, updated: previous !== undefined },
       lines: [
         `${dryRun ? `Would ${verb}` : verb === 'add' ? 'Added' : 'Updated'} ${name} (branch ${entry.branch}) in ${store.url}`,
       ],

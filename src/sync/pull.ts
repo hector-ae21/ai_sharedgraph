@@ -6,7 +6,7 @@ import { runGit } from '../core/exec.js';
 import { withLock } from '../core/locks.js';
 import { graphDir } from '../core/paths.js';
 import { parseRemote } from '../core/project.js';
-import { effectivePolicy, enforceSignature } from '../security/signatures.js';
+import { effectivePolicy, enforceSignature, noteSigned } from '../security/signatures.js';
 import { resolveStore } from '../storage/resolve.js';
 import type { GraphMeta, ProjectId, Store, StoreConfig } from '../types/index.js';
 import { COPY_LOCK_WAIT_MS, localGraph, removeOldRevisions, setCurrent } from './local.js';
@@ -84,21 +84,33 @@ export async function pullGraph(
       }
       const user = await readUserConfig();
       const policy = effectivePolicy(user, id, config?.signatures);
-      let warning: string | undefined;
+      let checked: { warning?: string; signer?: string } = {};
       const check = async (dir: string, meta: GraphMeta): Promise<void> => {
-        warning = await enforceSignature(policy, dir, meta, id, user.signing?.signers);
+        checked = await enforceSignature(policy, dir, meta, id, user.signing?.signers);
+      };
+      const current = async (revision: string, meta: GraphMeta): Promise<{ warning?: string }> => {
+        const { signer, warning } = checked;
+        if (signer) await noteSigned(id, meta);
+        const key = signer === undefined ? undefined : user.signing?.signers?.[signer];
+        const same = local && basename(local.dir) === revision;
+        const verified = signer && key ? { signer, key } : same ? local.verified : undefined;
+        await setCurrent(id, revision, {
+          ...(verified && { verified }),
+          ...(config?.signatures && { storePolicy: config.signatures }),
+        });
+        return warning ? { warning } : {};
       };
       if (local && basename(local.dir) === remote.revision) {
         await check(local.dir, local.meta);
-        await setCurrent(id, remote.revision);
-        return { meta: local.meta, dir: local.dir, updated: false, ...(warning && { warning }) };
+        const noted = await current(remote.revision, local.meta);
+        return { meta: local.meta, dir: local.dir, updated: false, ...noted };
       }
       const base = graphDir(id);
-      const fetched = await store.fetch(name, join(base, remote.revision), check);
+      const fetched = await store.fetch(name, join(base, remote.revision), undefined, check);
       const revision = basename(fetched.dir);
-      await setCurrent(id, revision);
+      const noted = await current(revision, fetched.meta);
       await removeOldRevisions(id, [revision, local ? basename(local.dir) : revision]);
-      return { meta: fetched.meta, dir: fetched.dir, updated: true, ...(warning && { warning }) };
+      return { meta: fetched.meta, dir: fetched.dir, updated: true, ...noted };
     },
     { waitMs: COPY_LOCK_WAIT_MS },
   );

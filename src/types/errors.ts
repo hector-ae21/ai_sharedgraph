@@ -23,3 +23,16 @@ export type ErrorCode =
   | 'agent.failed'
   | 'lock.busy'
   | 'git.failed';
+
+/** What a command that failed answers with `--json`. */
+export interface ErrorAnswer {
+  /** The failure. */
+  error: {
+    /** Stable code, or `unexpected` for a failure Sharedgraph did not foresee. */
+    code: ErrorCode | 'unexpected';
+    /** What went wrong, without control characters or credentials. */
+    message: string;
+    /** What to do about it, in one line. */
+    hint: string;
+  };
+}

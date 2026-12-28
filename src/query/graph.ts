@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
 import { SharedgraphError } from '../core/errors.js';
-import { MAX_EXPANDED_BYTES } from '../storage/bundle.js';
+import { MAX_EXPANDED_BYTES, parseGraphJson } from '../storage/bundle.js';
 import type { Graph, GraphEdge, GraphNode } from '../types/index.js';
 
 const MAX_COMPRESSED = 128 * 1024 * 1024;
+const MAX_SOURCE_PATH = 4096;
 const expand = promisify(gunzip);
 
 /**
@@ -28,7 +29,7 @@ export async function loadGraph(dir: string): Promise<Graph> {
   let data: unknown;
   try {
     const text = await expand(packed, { maxOutputLength: MAX_EXPANDED_BYTES });
-    data = JSON.parse(text.toString('utf8'));
+    data = parseGraphJson(text);
   } catch (error) {
     throw corrupt('it cannot be read', error);
   }
@@ -44,6 +45,7 @@ function normalize(data: unknown): Graph {
     if (!isRecord(node) || typeof node['id'] !== 'string' || typeof node['label'] !== 'string') {
       throw corrupt('a node has no id or label');
     }
+    assertPath(node['source_file']);
   }
   const normalized = edges.map((edge): GraphEdge => {
     if (!isRecord(edge)) throw corrupt('an edge is not an object');
@@ -53,9 +55,16 @@ function normalize(data: unknown): Graph {
     if (typeof source !== 'string' || typeof target !== 'string' || typeof relation !== 'string') {
       throw corrupt('an edge has no ends or relation');
     }
+    assertPath(edge['source_file']);
     return { ...edge, source, target, relation };
   });
   return { nodes: nodes as GraphNode[], edges: normalized };
+}
+
+function assertPath(file: unknown): void {
+  if (typeof file === 'string' && file.length > MAX_SOURCE_PATH) {
+    throw corrupt('a source path is too long');
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

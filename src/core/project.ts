@@ -86,13 +86,15 @@ export function withoutCredentials(url: string): string {
  * @param cwd - A folder.
  * @returns The project, or `null` when the folder is not in a Git working tree
  * with a commit and an `origin` remote that {@link parseRemote} accepts.
+ * @throws {@link SharedgraphError} `git.failed` when Git is too old.
  */
 export async function currentProject(cwd: string): Promise<ProjectContext | null> {
   const read = async (...args: string[]): Promise<string | null> => {
     try {
       const result = await runGit(args, { cwd });
       return result.code === 0 ? result.stdout.toString('utf8').trim() : null;
-    } catch {
+    } catch (error) {
+      if (error instanceof SharedgraphError) throw error;
       return null;
     }
   };

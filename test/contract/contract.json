@@ -1,0 +1,3047 @@
+{
+  "cli": {
+    "commands": {
+      "setup": {
+        "positionals": { "least": 0, "most": 0 },
+        "options": {
+          "agent": { "type": "string", "multiple": true, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "init": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "ci": { "type": "string", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "add": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "branch": { "type": "string", "multiple": false, "aliases": [] },
+          "model": { "type": "string", "multiple": false, "aliases": [] },
+          "exclude": { "type": "string", "multiple": true, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "remove": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "keep-graph": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "group list": { "positionals": { "least": 0, "most": 0 }, "options": {} },
+      "group add": {
+        "positionals": { "least": 2, "most": "any" },
+        "options": { "dry-run": { "type": "boolean", "multiple": false, "aliases": [] } }
+      },
+      "group remove": {
+        "positionals": { "least": 1, "most": "any" },
+        "options": { "dry-run": { "type": "boolean", "multiple": false, "aliases": [] } }
+      },
+      "build": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": {
+          "yes": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "publish": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": {
+          "force": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "sync": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": {
+          "store": { "type": "string", "multiple": false, "aliases": [] },
+          "project": { "type": "string", "multiple": true, "aliases": ["only"] },
+          "full": { "type": "boolean", "multiple": false, "aliases": [] },
+          "max": { "type": "string", "multiple": false, "aliases": [] },
+          "yes": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "pull": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": {
+          "under": { "type": "string", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "status": { "positionals": { "least": 0, "most": 0 }, "options": {} },
+      "verify": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": { "all": { "type": "boolean", "multiple": false, "aliases": [] } }
+      },
+      "doctor": { "positionals": { "least": 0, "most": 0 }, "options": {} },
+      "callers": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "deep": { "type": "boolean", "multiple": false, "aliases": [] },
+          "tests": { "type": "boolean", "multiple": false, "aliases": [] },
+          "limit": { "type": "string", "multiple": false, "aliases": [] },
+          "within": { "type": "string", "multiple": false, "aliases": [] }
+        }
+      },
+      "calls": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "deep": { "type": "boolean", "multiple": false, "aliases": [] },
+          "tests": { "type": "boolean", "multiple": false, "aliases": [] },
+          "limit": { "type": "string", "multiple": false, "aliases": [] },
+          "within": { "type": "string", "multiple": false, "aliases": [] }
+        }
+      },
+      "path": {
+        "positionals": { "least": 2, "most": 2 },
+        "options": { "within": { "type": "string", "multiple": false, "aliases": [] } }
+      },
+      "impact": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "group": { "type": "string", "multiple": false, "aliases": [] },
+          "depth": { "type": "string", "multiple": false, "aliases": [] },
+          "limit": { "type": "string", "multiple": false, "aliases": [] },
+          "within": { "type": "string", "multiple": false, "aliases": [] }
+        }
+      },
+      "stats": {
+        "positionals": { "least": 0, "most": 0 },
+        "options": {
+          "reset": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "site": {
+        "positionals": { "least": 0, "most": 0 },
+        "options": {
+          "out": { "type": "string", "multiple": false, "aliases": [] },
+          "project": { "type": "string", "multiple": true, "aliases": [] },
+          "store": { "type": "string", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "mcp": { "positionals": { "least": 0, "most": 0 }, "options": {} },
+      "measure": {
+        "positionals": { "least": 1, "most": 1 },
+        "options": {
+          "out": { "type": "string", "multiple": false, "aliases": [] },
+          "model": { "type": "string", "multiple": false, "aliases": [] },
+          "max-usd": { "type": "string", "multiple": false, "aliases": [] },
+          "repeat": { "type": "string", "multiple": false, "aliases": [] },
+          "mode": { "type": "string", "multiple": true, "aliases": [] },
+          "held-out": { "type": "string", "multiple": false, "aliases": [] },
+          "yes": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
+      "hook session-start": { "positionals": { "least": 0, "most": 0 }, "options": {} },
+      "uninstall": {
+        "positionals": { "least": 0, "most": 0 },
+        "options": { "dry-run": { "type": "boolean", "multiple": false, "aliases": [] } }
+      }
+    },
+    "values": {
+      "--agent": ["claude", "codex", "cursor", "gemini", "copilot"],
+      "--ci": ["github", "gitlab", "gitea"],
+      "--held-out": ["only", "exclude"],
+      "--mode": ["none", "engine", "sharedgraph"],
+      "--model": ["none", "local", "gemini", "claude"]
+    },
+    "defaults": { "--depth": 5, "--limit": 30, "--max": 2 }
+  },
+  "errors": {
+    "exitCodes": {
+      "agent.failed": 1,
+      "config.invalid": 1,
+      "engine.failed": 1,
+      "engine.missing": 1,
+      "engine.unsupported": 1,
+      "git.failed": 1,
+      "graph.corrupt": 1,
+      "graph.missing": 3,
+      "graph.version": 1,
+      "lock.busy": 1,
+      "model.denied": 1,
+      "project.unknown": 1,
+      "secrets.found": 1,
+      "signature.invalid": 1,
+      "signature.missing": 1,
+      "signature.replayed": 1,
+      "signature.unavailable": 1,
+      "signature.untrusted": 1,
+      "store.conflict": 1,
+      "store.denied": 1,
+      "store.missing": 1,
+      "store.offline": 1,
+      "usage.invalid": 2,
+      "unexpected": 1
+    },
+    "commandExitCodes": {
+      "add": [],
+      "build": [],
+      "doctor": ["1"],
+      "group list": [],
+      "group add": [],
+      "group remove": [],
+      "hook session-start": [],
+      "init": [],
+      "mcp": [],
+      "measure": [],
+      "publish": [],
+      "pull": ["1"],
+      "callers": [],
+      "calls": [],
+      "impact": [],
+      "path": [],
+      "remove": [],
+      "setup": ["1"],
+      "site": ["1"],
+      "stats": [],
+      "status": ["3"],
+      "sync": ["1"],
+      "uninstall": ["1"],
+      "verify": ["1"]
+    },
+    "verifyCodes": [
+      "graph.checksum",
+      "graph.counts",
+      "graph.format",
+      "graph.project",
+      "graph.version",
+      "secrets.found",
+      "signature.invalid",
+      "signature.missing",
+      "signature.replayed",
+      "signature.unavailable",
+      "signature.untrusted"
+    ],
+    "secretKinds": [
+      "anthropic-api-key",
+      "assigned-secret",
+      "aws-access-key",
+      "github-token",
+      "gitlab-token",
+      "google-api-key",
+      "json-web-token",
+      "npm-token",
+      "openai-api-key",
+      "private-key",
+      "pypi-token",
+      "sendgrid-key",
+      "slack-token",
+      "stripe-key",
+      "url-credentials"
+    ]
+  },
+  "json": {
+    "add": {
+      "keys": {
+        "dryRun": "boolean",
+        "entry": {
+          "keys": {
+            "branch": "string",
+            "engine?": "string",
+            "exclude?": { "items": "string" },
+            "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "url": "string"
+          }
+        },
+        "project": "string",
+        "store": "string",
+        "updated": "boolean"
+      }
+    },
+    "build": {
+      "keys": {
+        "dir?": "string",
+        "dryRun": "boolean",
+        "meta?": {
+          "keys": {
+            "branch": "string",
+            "builtAt": "string",
+            "commit": "string",
+            "committedAt": "string",
+            "counts": { "keys": { "edges": "number", "nodes": "number" } },
+            "engine": { "keys": { "id": "string", "version": "string" } },
+            "files": {
+              "items": {
+                "keys": {
+                  "bytes": "number",
+                  "path": "\"graph.json.gz\" | \"report.md\"",
+                  "sha256": "string"
+                }
+              }
+            },
+            "formatVersion": "number",
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "packages?": { "items": "string" },
+            "project": {
+              "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+            }
+          }
+        },
+        "plan": {
+          "keys": {
+            "bytes": "number",
+            "commit": "string",
+            "engine": "string",
+            "exclude": { "items": "string" },
+            "files": "number",
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "sends?": { "items": "string" }
+          }
+        }
+      }
+    },
+    "doctor": {
+      "keys": {
+        "checks": {
+          "items": {
+            "keys": {
+              "detail": "string",
+              "name": "string",
+              "state": "\"fail\" | \"ok\" | \"warn\""
+            }
+          }
+        }
+      }
+    },
+    "group list": { "keys": { "groups": { "values": { "items": "string" } }, "store": "string" } },
+    "group add": {
+      "keys": {
+        "added": { "items": "string" },
+        "dryRun": "boolean",
+        "group": "string",
+        "projects": { "items": "string" },
+        "store": "string"
+      }
+    },
+    "group remove": {
+      "keys": {
+        "deleted": "boolean",
+        "dryRun": "boolean",
+        "group": "string",
+        "projects": { "items": "string" },
+        "removed": { "items": "string" },
+        "store": "string"
+      }
+    },
+    "hook session-start": { "keys": { "text": "string" } },
+    "init": {
+      "keys": {
+        "ci?": {
+          "keys": {
+            "content": "string",
+            "path": "string",
+            "platform": "\"gitea\" | \"github\" | \"gitlab\"",
+            "state": "\"created\" | \"unchanged\" | \"updated\""
+          }
+        },
+        "config?": {
+          "keys": {
+            "allow?": { "items": "string" },
+            "defaults": {
+              "keys": {
+                "engine": "string",
+                "exclude": { "items": "string" },
+                "model": "\"claude\" | \"gemini\" | \"local\" | \"none\""
+              }
+            },
+            "groups?": { "values": { "items": "string" } },
+            "projects": {
+              "values": {
+                "keys": {
+                  "branch": "string",
+                  "engine?": "string",
+                  "exclude?": { "items": "string" },
+                  "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+                  "url": "string"
+                }
+              }
+            },
+            "signatures?": "\"off\" | \"require\" | \"warn\"",
+            "version": "number"
+          }
+        },
+        "dryRun": "boolean",
+        "existing": "boolean",
+        "owner": "null | string",
+        "store": "string"
+      }
+    },
+    "mcp": "null",
+    "measure": {
+      "keys": {
+        "byHeldOut": {
+          "keys": {
+            "heldOut?": {
+              "keys": {
+                "engine?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                },
+                "none?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                },
+                "sharedgraph?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                }
+              }
+            },
+            "other?": {
+              "keys": {
+                "engine?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                },
+                "none?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                },
+                "sharedgraph?": {
+                  "keys": {
+                    "failed": "number",
+                    "metrics": {
+                      "keys": {
+                        "cacheCreationTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "cacheReadTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "costUsd?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "f1?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "inputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "ms?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "outputTokens?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "precision?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "recall?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "toolCalls?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        },
+                        "turns?": {
+                          "keys": {
+                            "max": "number",
+                            "median": "number",
+                            "min": "number",
+                            "q1": "number",
+                            "q3": "number"
+                          }
+                        }
+                      }
+                    },
+                    "runs": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "byProject": {
+          "values": {
+            "keys": {
+              "engine?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              },
+              "none?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              },
+              "sharedgraph?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              }
+            }
+          }
+        },
+        "byType": {
+          "values": {
+            "keys": {
+              "engine?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              },
+              "none?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              },
+              "sharedgraph?": {
+                "keys": {
+                  "failed": "number",
+                  "metrics": {
+                    "keys": {
+                      "cacheCreationTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "cacheReadTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "costUsd?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "f1?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "inputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "ms?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "outputTokens?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "precision?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "recall?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "toolCalls?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      },
+                      "turns?": {
+                        "keys": {
+                          "max": "number",
+                          "median": "number",
+                          "min": "number",
+                          "q1": "number",
+                          "q3": "number"
+                        }
+                      }
+                    }
+                  },
+                  "runs": "number"
+                }
+              }
+            }
+          }
+        },
+        "confirmed": "boolean",
+        "failed": "number",
+        "files": { "value": "null", "keys": { "runs": "string", "summary": "string" } },
+        "graphs": {
+          "items": {
+            "keys": {
+              "bytes": "number",
+              "commit": "string",
+              "edges": "number",
+              "ms": "number",
+              "nodes": "number",
+              "project": "string"
+            }
+          }
+        },
+        "modes": {
+          "keys": {
+            "engine?": {
+              "keys": {
+                "failed": "number",
+                "metrics": {
+                  "keys": {
+                    "cacheCreationTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "cacheReadTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "costUsd?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "f1?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "inputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "ms?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "outputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "precision?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "recall?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "toolCalls?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "turns?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    }
+                  }
+                },
+                "runs": "number"
+              }
+            },
+            "none?": {
+              "keys": {
+                "failed": "number",
+                "metrics": {
+                  "keys": {
+                    "cacheCreationTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "cacheReadTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "costUsd?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "f1?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "inputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "ms?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "outputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "precision?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "recall?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "toolCalls?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "turns?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    }
+                  }
+                },
+                "runs": "number"
+              }
+            },
+            "sharedgraph?": {
+              "keys": {
+                "failed": "number",
+                "metrics": {
+                  "keys": {
+                    "cacheCreationTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "cacheReadTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "costUsd?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "f1?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "inputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "ms?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "outputTokens?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "precision?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "recall?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "toolCalls?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    },
+                    "turns?": {
+                      "keys": {
+                        "max": "number",
+                        "median": "number",
+                        "min": "number",
+                        "q1": "number",
+                        "q3": "number"
+                      }
+                    }
+                  }
+                },
+                "runs": "number"
+              }
+            }
+          }
+        },
+        "plan": {
+          "keys": {
+            "maxUsd": "number",
+            "maxUsdPerRun": "number",
+            "model": "string",
+            "modes": { "items": "\"engine\" | \"none\" | \"sharedgraph\"" },
+            "questions": "number",
+            "repeat": "number",
+            "runs": "number"
+          }
+        },
+        "runs": "number",
+        "skipped": "number",
+        "spentUsd": "number"
+      }
+    },
+    "publish": {
+      "keys": {
+        "current?": {
+          "value": "null",
+          "keys": {
+            "meta": {
+              "value": "null",
+              "keys": {
+                "branch": "string",
+                "builtAt": "string",
+                "commit": "string",
+                "committedAt": "string",
+                "counts": { "keys": { "edges": "number", "nodes": "number" } },
+                "engine": { "keys": { "id": "string", "version": "string" } },
+                "files": {
+                  "items": {
+                    "keys": {
+                      "bytes": "number",
+                      "path": "\"graph.json.gz\" | \"report.md\"",
+                      "sha256": "string"
+                    }
+                  }
+                },
+                "formatVersion": "number",
+                "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+                "packages?": { "items": "string" },
+                "project": {
+                  "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+                }
+              }
+            },
+            "problem?": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"usage.invalid\"",
+            "project": "string",
+            "revision": "string",
+            "signed?": "boolean"
+          }
+        },
+        "dryRun": "boolean",
+        "meta?": {
+          "keys": {
+            "branch": "string",
+            "builtAt": "string",
+            "commit": "string",
+            "committedAt": "string",
+            "counts": { "keys": { "edges": "number", "nodes": "number" } },
+            "engine": { "keys": { "id": "string", "version": "string" } },
+            "files": {
+              "items": {
+                "keys": {
+                  "bytes": "number",
+                  "path": "\"graph.json.gz\" | \"report.md\"",
+                  "sha256": "string"
+                }
+              }
+            },
+            "formatVersion": "number",
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "packages?": { "items": "string" },
+            "project": {
+              "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+            }
+          }
+        },
+        "project": "string",
+        "replaced?": "null | string",
+        "revision?": "string",
+        "skipped?": "\"remote-newer\" | \"same\"",
+        "store": "string",
+        "warnings?": { "items": "string" }
+      }
+    },
+    "pull": {
+      "keys": {
+        "dryRun": "boolean",
+        "keptBuild?": "boolean",
+        "meta?": {
+          "keys": {
+            "branch": "string",
+            "builtAt": "string",
+            "commit": "string",
+            "committedAt": "string",
+            "counts": { "keys": { "edges": "number", "nodes": "number" } },
+            "engine": { "keys": { "id": "string", "version": "string" } },
+            "files": {
+              "items": {
+                "keys": {
+                  "bytes": "number",
+                  "path": "\"graph.json.gz\" | \"report.md\"",
+                  "sha256": "string"
+                }
+              }
+            },
+            "formatVersion": "number",
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "packages?": { "items": "string" },
+            "project": {
+              "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+            }
+          }
+        },
+        "projects?": {
+          "items": {
+            "keys": {
+              "builtHere?": "boolean",
+              "commit?": "string",
+              "error?": "string",
+              "noStore?": "boolean",
+              "project": "string",
+              "roots": { "items": "string" },
+              "state": "\"available\" | \"current\" | \"failed\" | \"no-graph\" | \"updated\"",
+              "warning?": "string"
+            }
+          }
+        },
+        "published?": {
+          "keys": {
+            "meta": {
+              "value": "null",
+              "keys": {
+                "branch": "string",
+                "builtAt": "string",
+                "commit": "string",
+                "committedAt": "string",
+                "counts": { "keys": { "edges": "number", "nodes": "number" } },
+                "engine": { "keys": { "id": "string", "version": "string" } },
+                "files": {
+                  "items": {
+                    "keys": {
+                      "bytes": "number",
+                      "path": "\"graph.json.gz\" | \"report.md\"",
+                      "sha256": "string"
+                    }
+                  }
+                },
+                "formatVersion": "number",
+                "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+                "packages?": { "items": "string" },
+                "project": {
+                  "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+                }
+              }
+            },
+            "problem?": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"usage.invalid\"",
+            "project": "string",
+            "revision": "string",
+            "signed?": "boolean"
+          }
+        },
+        "store?": "string",
+        "under?": "string",
+        "updated?": "boolean",
+        "warning?": "string"
+      }
+    },
+    "callers": {
+      "keys": {
+        "found": "boolean",
+        "graph": {
+          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+        },
+        "kind": "\"callers\" | \"calls\"",
+        "omitted": {
+          "keys": {
+            "files": "number",
+            "results": "number",
+            "targets": "number",
+            "unresolved": "number"
+          }
+        },
+        "query": "string",
+        "results": {
+          "items": {
+            "keys": {
+              "at": { "keys": { "file": "string", "line": "number" } },
+              "depth": "number",
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string",
+              "source": "\"both\" | \"graph\" | \"text\"",
+              "target": "number",
+              "via": "null | string"
+            }
+          }
+        },
+        "targets": {
+          "items": {
+            "keys": {
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string"
+            }
+          }
+        },
+        "testsLeftOut": "boolean",
+        "truncated": "boolean",
+        "unresolved": {
+          "items": {
+            "keys": { "callee": "string", "file": "string", "line": "number", "name": "string" }
+          }
+        },
+        "within?": "string"
+      }
+    },
+    "calls": {
+      "keys": {
+        "found": "boolean",
+        "graph": {
+          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+        },
+        "kind": "\"callers\" | \"calls\"",
+        "omitted": {
+          "keys": {
+            "files": "number",
+            "results": "number",
+            "targets": "number",
+            "unresolved": "number"
+          }
+        },
+        "query": "string",
+        "results": {
+          "items": {
+            "keys": {
+              "at": { "keys": { "file": "string", "line": "number" } },
+              "depth": "number",
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string",
+              "source": "\"both\" | \"graph\" | \"text\"",
+              "target": "number",
+              "via": "null | string"
+            }
+          }
+        },
+        "targets": {
+          "items": {
+            "keys": {
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string"
+            }
+          }
+        },
+        "testsLeftOut": "boolean",
+        "truncated": "boolean",
+        "unresolved": {
+          "items": {
+            "keys": { "callee": "string", "file": "string", "line": "number", "name": "string" }
+          }
+        },
+        "within?": "string"
+      }
+    },
+    "impact": {
+      "keys": {
+        "callers": {
+          "items": {
+            "keys": {
+              "at": { "keys": { "file": "string", "line": "number" } },
+              "depth": "number",
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string",
+              "source": "\"both\" | \"graph\" | \"text\"",
+              "target": "number",
+              "via": "null | string"
+            }
+          }
+        },
+        "depth": "number",
+        "found": "boolean",
+        "graph": {
+          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+        },
+        "group?": {
+          "keys": {
+            "name": "string",
+            "nameOnly": {
+              "items": {
+                "keys": {
+                  "depth?": "number",
+                  "file": "string",
+                  "line": "number",
+                  "name": "string",
+                  "project": "string",
+                  "relation": "string",
+                  "symbol": "string",
+                  "test": "boolean"
+                }
+              }
+            },
+            "omitted": { "keys": { "nameOnly": "number", "proven": "number" } },
+            "packagesKnown": "boolean",
+            "projects": {
+              "items": {
+                "keys": {
+                  "commit?": "string",
+                  "imports": { "items": "string" },
+                  "importsOmitted": "number",
+                  "problem?": {
+                    "keys": {
+                      "code": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"usage.invalid\"",
+                      "message": "string"
+                    }
+                  },
+                  "project": "string"
+                }
+              }
+            },
+            "proven": {
+              "items": {
+                "keys": {
+                  "depth?": "number",
+                  "file": "string",
+                  "line": "number",
+                  "name": "string",
+                  "project": "string",
+                  "relation": "string",
+                  "symbol": "string",
+                  "test": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "kind": "\"impact\"",
+        "omitted": {
+          "keys": {
+            "callers": "number",
+            "files": "number",
+            "targets": "number",
+            "tests": "number",
+            "unresolved": "number"
+          }
+        },
+        "query": "string",
+        "targets": {
+          "items": {
+            "keys": {
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string"
+            }
+          }
+        },
+        "tests": {
+          "items": {
+            "keys": {
+              "at": { "keys": { "file": "string", "line": "number" } },
+              "depth": "number",
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string",
+              "source": "\"both\" | \"graph\" | \"text\"",
+              "target": "number",
+              "via": "null | string"
+            }
+          }
+        },
+        "truncated": "boolean",
+        "unresolved": {
+          "items": {
+            "keys": { "callee": "string", "file": "string", "line": "number", "name": "string" }
+          }
+        },
+        "within?": "string"
+      }
+    },
+    "path": {
+      "keys": {
+        "found": "boolean",
+        "from": "string",
+        "graph": {
+          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+        },
+        "kind": "\"path\"",
+        "missing": { "items": "string" },
+        "steps": {
+          "items": {
+            "keys": {
+              "at": { "value": "null", "keys": { "file": "string", "line": "number" } },
+              "file": "string",
+              "line": "number",
+              "name": "string",
+              "owner": "null | string"
+            }
+          }
+        },
+        "to": "string",
+        "truncated": "boolean",
+        "within?": "string"
+      }
+    },
+    "remove": {
+      "keys": {
+        "dryRun": "boolean",
+        "graphDeleted": "boolean",
+        "project": "string",
+        "store": "string",
+        "unlisted": "boolean"
+      }
+    },
+    "setup": {
+      "keys": {
+        "agents": {
+          "items": {
+            "keys": {
+              "changes": { "items": "string" },
+              "detected": "boolean",
+              "error?": "string",
+              "id": "string"
+            }
+          }
+        },
+        "dryRun": "boolean"
+      }
+    },
+    "site": {
+      "keys": {
+        "dryRun": "boolean",
+        "files": { "items": "string" },
+        "out": "string",
+        "projects": {
+          "items": {
+            "keys": {
+              "branch": "string",
+              "builtAt?": "string",
+              "bytes?": "number",
+              "commit?": "string",
+              "committedAt?": "string",
+              "data?": "number",
+              "edges?": "number",
+              "engine?": { "keys": { "id": "string", "version": "string" } },
+              "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+              "nodes?": "number",
+              "problem?": "string",
+              "project": "string",
+              "state": "\"none\" | \"published\" | \"unreadable\"",
+              "url?": "string"
+            }
+          }
+        },
+        "store": "string"
+      }
+    },
+    "stats": {
+      "keys": {
+        "commands?": { "values": "number" },
+        "dryRun?": "boolean",
+        "enabled?": "boolean",
+        "file": "string",
+        "projects?": {
+          "items": {
+            "keys": {
+              "graph": {
+                "keys": {
+                  "ageDays": "number",
+                  "builtAt": "string",
+                  "bytes": "number",
+                  "commit": "string",
+                  "edges": "number",
+                  "nodes": "number"
+                }
+              },
+              "key": "string",
+              "last": "string",
+              "questions": { "values": "number" }
+            }
+          }
+        },
+        "reset?": "boolean",
+        "since?": "null | string"
+      }
+    },
+    "status": {
+      "keys": {
+        "graph": {
+          "value": "null",
+          "keys": {
+            "behind": "null | number",
+            "branch": "string",
+            "builtAt": "string",
+            "builtHere": "boolean",
+            "commit": "string",
+            "committedAt": "string",
+            "counts": { "keys": { "edges": "number", "nodes": "number" } },
+            "engine": { "keys": { "id": "string", "version": "string" } },
+            "fetchedAt?": "string",
+            "files": {
+              "items": {
+                "keys": {
+                  "bytes": "number",
+                  "path": "\"graph.json.gz\" | \"report.md\"",
+                  "sha256": "string"
+                }
+              }
+            },
+            "formatVersion": "number",
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+            "outdated": "boolean",
+            "packages?": { "items": "string" },
+            "project": {
+              "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+            }
+          }
+        },
+        "head": "string",
+        "project": {
+          "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+        },
+        "store": {
+          "keys": {
+            "commit": "null | string",
+            "problem?": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"usage.invalid\"",
+            "url": "null | string"
+          }
+        }
+      }
+    },
+    "sync": {
+      "keys": {
+        "dryRun": "boolean",
+        "projects": {
+          "items": {
+            "keys": {
+              "commit?": "string",
+              "error?": "string",
+              "previous?": "string",
+              "project": "string",
+              "sends?": {
+                "keys": {
+                  "bytes": "number",
+                  "files": { "items": "string" },
+                  "model": "\"claude\" | \"gemini\" | \"local\" | \"none\""
+                }
+              },
+              "state": "\"available\" | \"current\" | \"failed\" | \"newer\" | \"published\"",
+              "warnings?": { "items": "string" }
+            }
+          }
+        },
+        "store": "string"
+      }
+    },
+    "uninstall": {
+      "keys": {
+        "agents": {
+          "items": {
+            "keys": {
+              "changes": { "items": "string" },
+              "error?": "string",
+              "id": "string",
+              "left": { "items": "string" }
+            }
+          }
+        },
+        "dryRun": "boolean",
+        "home": "string"
+      }
+    },
+    "verify": {
+      "keys": {
+        "graphs": {
+          "items": {
+            "keys": {
+              "commit?": "string",
+              "problems": {
+                "items": {
+                  "keys": {
+                    "code": "\"graph.checksum\" | \"graph.counts\" | \"graph.format\" | \"graph.project\" | \"graph.version\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\"",
+                    "detail": "string",
+                    "secret?": {
+                      "keys": {
+                        "file": "\"graph.json.gz\" | \"meta.json\" | \"report.md\"",
+                        "fingerprint?": "string",
+                        "kind": "\"anthropic-api-key\" | \"assigned-secret\" | \"aws-access-key\" | \"github-token\" | \"gitlab-token\" | \"google-api-key\" | \"json-web-token\" | \"npm-token\" | \"openai-api-key\" | \"private-key\" | \"pypi-token\" | \"sendgrid-key\" | \"slack-token\" | \"stripe-key\" | \"url-credentials\"",
+                        "source?": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "project": "string",
+              "signer": "string"
+            }
+          }
+        },
+        "store": "string"
+      }
+    },
+    "error": {
+      "keys": {
+        "error": {
+          "keys": {
+            "code": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"unexpected\" | \"usage.invalid\"",
+            "hint": "string",
+            "message": "string"
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "protocols": ["2026-07-28", "2025-11-25", "2025-06-18"],
+    "tools": {
+      "callers": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "deep": { "type": "boolean" },
+            "tests": { "type": "boolean" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+            "within": { "type": "string" },
+            "cwd": { "type": "string" }
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      "calls": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "deep": { "type": "boolean" },
+            "tests": { "type": "boolean" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+            "within": { "type": "string" },
+            "cwd": { "type": "string" }
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      "path": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "from": { "type": "string" },
+            "to": { "type": "string" },
+            "within": { "type": "string" },
+            "cwd": { "type": "string" }
+          },
+          "required": ["from", "to"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      "impact": {
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "group": { "type": "string" },
+            "depth": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+            "within": { "type": "string" },
+            "cwd": { "type": "string" }
+          },
+          "required": ["name"],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      },
+      "status": {
+        "inputSchema": {
+          "type": "object",
+          "properties": { "cwd": { "type": "string" } },
+          "required": [],
+          "additionalProperties": false
+        },
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        }
+      }
+    }
+  },
+  "files": {
+    "sharedgraph.yml": {
+      "keys": {
+        "allow?": { "items": "string" },
+        "defaults": {
+          "keys": {
+            "engine": "string",
+            "exclude": { "items": "string" },
+            "model": "\"claude\" | \"gemini\" | \"local\" | \"none\""
+          }
+        },
+        "groups?": { "values": { "items": "string" } },
+        "projects": {
+          "values": {
+            "keys": {
+              "branch": "string",
+              "engine?": "string",
+              "exclude?": { "items": "string" },
+              "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+              "url": "string"
+            }
+          }
+        },
+        "signatures?": "\"off\" | \"require\" | \"warn\"",
+        "version": "1"
+      }
+    },
+    "config.yml": {
+      "keys": {
+        "engines?": { "values": "string" },
+        "signing?": {
+          "keys": {
+            "key?": "string",
+            "policies?": { "values": "\"off\" | \"require\" | \"warn\"" },
+            "policy?": "\"off\" | \"require\" | \"warn\"",
+            "signers?": { "values": "string" }
+          }
+        },
+        "stats?": "boolean",
+        "stores": { "values": "string" },
+        "version": "1"
+      }
+    },
+    "meta.json": {
+      "keys": {
+        "branch": "string",
+        "builtAt": "string",
+        "commit": "string",
+        "committedAt": "string",
+        "counts": { "keys": { "edges": "number", "nodes": "number" } },
+        "engine": { "keys": { "id": "string", "version": "string" } },
+        "files": {
+          "items": {
+            "keys": {
+              "bytes": "number",
+              "path": "\"graph.json.gz\" | \"report.md\"",
+              "sha256": "string"
+            }
+          }
+        },
+        "formatVersion": "1",
+        "model": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
+        "packages?": { "items": "string" },
+        "project": {
+          "keys": { "host": "string", "key": "string", "name": "string", "owner": "string" }
+        }
+      }
+    },
+    "graph.json.gz": {
+      "keys": {
+        "edges": {
+          "items": {
+            "keys": {
+              "relation": "string",
+              "source": "string",
+              "source_file?": "string",
+              "source_location?": "string",
+              "target": "string"
+            }
+          }
+        },
+        "nodes": {
+          "items": {
+            "keys": {
+              "id": "string",
+              "label": "string",
+              "source_file?": "string",
+              "source_location?": "string"
+            }
+          }
+        }
+      }
+    },
+    "build.json": {
+      "keys": {
+        "bytes": "number",
+        "commit": "string",
+        "edges": "number",
+        "ms": "number",
+        "nodes": "number",
+        "project": "string"
+      }
+    },
+    "values": {
+      "modelPolicies": ["none", "local", "gemini", "claude"],
+      "signaturePolicies": ["off", "warn", "require"],
+      "graphBranch": "graph/<project>"
+    },
+    "bundle": {
+      "meta.json": 65536,
+      "meta.json.sig": 16384,
+      "graph.json.gz": 52428800,
+      "report.md": 5242880
+    }
+  },
+  "schemas": {
+    "meta.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "formatVersion",
+        "project",
+        "branch",
+        "commit",
+        "committedAt",
+        "builtAt",
+        "engine",
+        "model",
+        "files",
+        "counts"
+      ],
+      "properties": {
+        "formatVersion": { "const": 1 },
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["host", "owner", "name", "key"],
+          "properties": {
+            "host": { "type": "string", "minLength": 1 },
+            "owner": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "key": { "type": "string", "pattern": "^[a-z0-9._~/-]+$" }
+          }
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^(?![-/])(?!.*(?:\\.\\.|@\\{|//))[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+(?<![/.])$"
+        },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+        "committedAt": { "type": "string", "format": "date-time" },
+        "builtAt": { "type": "string", "format": "date-time" },
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[\\w.+-]{1,64}$" },
+            "version": { "type": "string", "pattern": "^[\\w.+-]{1,64}$" }
+          }
+        },
+        "model": { "enum": ["none", "local", "gemini", "claude"] },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "bytes", "sha256"],
+            "properties": {
+              "path": { "enum": ["graph.json.gz", "report.md"] },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        "packages": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nodes", "edges"],
+          "properties": {
+            "nodes": { "type": "integer", "minimum": 0 },
+            "edges": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "sharedgraph.schema.json": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version"],
+      "properties": {
+        "version": { "const": 1 },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "engine": { "$ref": "#/$defs/engine" },
+            "model": { "$ref": "#/$defs/model" },
+            "exclude": { "$ref": "#/$defs/exclude" }
+          }
+        },
+        "signatures": { "enum": ["off", "warn", "require"] },
+        "allow": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^sg1-[0-9a-f]{32}$" }
+        },
+        "groups": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" },
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" },
+            "uniqueItems": true
+          }
+        },
+        "projects": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "branch"],
+            "properties": {
+              "url": { "type": "string", "minLength": 1 },
+              "branch": { "type": "string", "minLength": 1 },
+              "engine": { "$ref": "#/$defs/engine" },
+              "model": { "$ref": "#/$defs/model" },
+              "exclude": { "$ref": "#/$defs/exclude" }
+            }
+          }
+        }
+      },
+      "$defs": {
+        "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "model": { "enum": ["none", "local", "gemini", "claude"] },
+        "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    }
+  },
+  "exports": {
+    "DEFAULT_EXCLUDE": "const DEFAULT_EXCLUDE: readonly string[]",
+    "ErrorCode": "export type ErrorCode = 'usage.invalid' | 'config.invalid' | 'project.unknown' | 'store.missing' | 'store.denied' | 'store.conflict' | 'store.offline' | 'graph.missing' | 'graph.corrupt' | 'graph.version' | 'secrets.found' | 'signature.missing' | 'signature.invalid' | 'signature.untrusted' | 'signature.replayed' | 'signature.unavailable' | 'engine.missing' | 'engine.unsupported' | 'engine.failed' | 'model.denied' | 'agent.failed' | 'lock.busy' | 'git.failed';",
+    "formatStoreConfig": "function formatStoreConfig(config: StoreConfig, previous?: string | undefined): string",
+    "Graph": "export interface Graph { nodes: GraphNode[]; edges: GraphEdge[]; }",
+    "GraphEdge": "export interface GraphEdge { source: string; target: string; relation: string; source_file?: string; source_location?: string; [key: string]: unknown; }",
+    "GraphFile": "export interface GraphFile { path: 'graph.json.gz' | 'report.md'; bytes: number; sha256: string; }",
+    "GraphMeta": "export interface GraphMeta { formatVersion: 1; project: ProjectId; branch: string; commit: string; committedAt: string; builtAt: string; engine: { id: string; version: string; }; model: ModelPolicy; files: GraphFile[]; counts: { nodes: number; edges: number; }; packages?: string[]; }",
+    "GraphNode": "export interface GraphNode { id: string; label: string; source_file?: string; source_location?: string; [key: string]: unknown; }",
+    "MODEL_POLICIES": "const MODEL_POLICIES: readonly ModelPolicy[]",
+    "ModelPolicy": "export type ModelPolicy = 'none' | 'local' | 'gemini' | 'claude';",
+    "parseRemote": "function parseRemote(url: string): ProjectId",
+    "parseStoreConfig": "function parseStoreConfig(text: string): StoreConfig",
+    "ProjectEntry": "export interface ProjectEntry { url: string; branch: string; engine?: string; model?: ModelPolicy; exclude?: string[]; }",
+    "ProjectId": "export interface ProjectId { host: string; owner: string; name: string; key: string; }",
+    "SharedgraphError": "class SharedgraphError extends Error { new (code: ErrorCode, message: string, options?: { hint?: string | undefined; cause?: unknown; }): SharedgraphError; code: ErrorCode; hint: string | undefined }",
+    "SignaturePolicy": "export type SignaturePolicy = 'off' | 'warn' | 'require';",
+    "StoreConfig": "export interface StoreConfig { version: 1; defaults: { engine: string; model: ModelPolicy; exclude: string[]; }; projects: Record<string, ProjectEntry>; signatures?: SignaturePolicy; allow?: string[]; groups?: Record<string, string[]>; }"
+  }
+}

@@ -44,7 +44,7 @@ async function signature(
 }
 
 function idOf(config: StoreConfig, name: string): ProjectId | null {
-  const entry = config.projects[name];
+  const entry = Object.hasOwn(config.projects, name) ? config.projects[name] : undefined;
   return entry ? parseRemote(entry.url) : null;
 }
 
@@ -90,13 +90,17 @@ export async function verifyGraph(
       }
     });
   } catch (error) {
-    if (!(error instanceof SharedgraphError)) throw error;
-    if (error.code !== 'graph.corrupt' && error.code !== 'graph.version') throw error;
-    const code: VerifyCode =
-      error.code === 'graph.version'
-        ? 'graph.version'
-        : `graph.${error instanceof BundleError ? error.check : 'format'}`;
-    problems.push({ code, detail: error.message });
+    if (!(error instanceof SharedgraphError)) {
+      const reason = error instanceof Error ? clean(error.message) : 'unexpected failure';
+      problems.push({ code: 'graph.format', detail: `The graph could not be checked: ${reason}` });
+    } else {
+      if (error.code !== 'graph.corrupt' && error.code !== 'graph.version') throw error;
+      const code: VerifyCode =
+        error.code === 'graph.version'
+          ? 'graph.version'
+          : `graph.${error instanceof BundleError ? error.check : 'format'}`;
+      problems.push({ code, detail: error.message });
+    }
   } finally {
     await rm(work, { recursive: true, force: true }).catch(() => {});
   }

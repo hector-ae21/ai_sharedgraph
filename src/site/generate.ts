@@ -8,7 +8,7 @@ import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { parseRemote } from '../core/project.js';
 import { clean } from '../core/text.js';
 import { loadGraph } from '../query/graph.js';
-import { effectivePolicy, enforceSignature } from '../security/signatures.js';
+import { effectivePolicy, enforceSignature, noteSigned } from '../security/signatures.js';
 import type {
   SiteGraph,
   SiteGroup,
@@ -42,7 +42,7 @@ interface Read {
 function selected(config: StoreConfig, only: string[]): string[] {
   const unknown = only.find((name) => !Object.hasOwn(config.projects, name));
   if (unknown !== undefined) {
-    throw new SharedgraphError('usage.invalid', `The store does not list ${clean(unknown)}.`, {
+    throw new SharedgraphError('project.unknown', `The store does not list ${clean(unknown)}.`, {
       hint: 'Name projects as sharedgraph.yml does.',
     });
   }
@@ -75,10 +75,18 @@ async function readProject(source: Source, name: string, base: SiteProject): Pro
   await mkdir(work, PRIVATE_FOLDER);
   try {
     const policy = effectivePolicy(user, id, config.signatures);
-    let warning: string | undefined;
-    const { meta, dir } = await store.fetch(name, join(work, 'g'), async (folder, found) => {
-      warning = await enforceSignature(policy, folder, found, id, user.signing?.signers);
-    });
+    let checked: { warning?: string; signer?: string } = {};
+    const { meta, dir } = await store.fetch(
+      name,
+      join(work, 'g'),
+      async (_folder, found) => {
+        if (checked.signer) await noteSigned(id, found);
+      },
+      async (folder, found) => {
+        checked = await enforceSignature(policy, folder, found, id, user.signing?.signers);
+      },
+    );
+    const { warning } = checked;
     const project: SiteProject = {
       ...base,
       state: 'published',
@@ -86,7 +94,7 @@ async function readProject(source: Source, name: string, base: SiteProject): Pro
       commit: meta.commit,
       committedAt: meta.committedAt,
       builtAt: meta.builtAt,
-      engine: `${meta.engine.id} ${meta.engine.version}`,
+      engine: { id: meta.engine.id, version: meta.engine.version },
       model: meta.model,
       nodes: meta.counts.nodes,
       edges: meta.counts.edges,
@@ -103,7 +111,7 @@ async function listed(source: Source, name: string): Promise<Read> {
   const entry = source.config.projects[name];
   const url = webUrl(entry?.url ?? '');
   const base: SiteProject = {
-    name,
+    project: name,
     branch: clean(entry?.branch ?? ''),
     state: 'none',
     ...(url ? { url } : {}),
@@ -155,8 +163,8 @@ async function copyAssets(folder: string): Promise<void> {
  * @param announce - Called once before anything is written.
  * @returns What the page holds.
  * @throws {@link SharedgraphError} `usage.invalid` for a folder that is not of a
- * page or a project the store does not list, and `store.*`, `config.invalid`
- * when the store or the user configuration cannot be read.
+ * page, `project.unknown` for a project the store does not list, and `store.*`,
+ * `config.invalid` when the store or the user configuration cannot be read.
  */
 export async function generateSite(
   store: Store,

@@ -67,13 +67,15 @@ test('a page lists every project and holds the graphs that can be read', async (
   assert.deepEqual(readdirSync(join(out, 'data')).sort(), ['0.js', '1.js']);
   const index = data<SiteIndex>(out, 0);
   assert.deepEqual(
-    index.projects.map(({ name, state, data: file, url }) => [name, state, file, url]),
+    index.projects.map(({ project, state, data: file, url }) => [project, state, file, url]),
     [
       ['app', 'published', 1, 'https://example.invalid/acme/app'],
       ['bare', 'none', undefined, 'https://example.invalid/acme/bare'],
       ['broken', 'unreadable', undefined, 'https://example.invalid/acme/broken'],
     ],
   );
+  assert.deepEqual(index.projects[0]?.engine, { id: 'graphify', version: '0.9.134' });
+  assert.equal(index.projects[0]?.model, 'none');
   assert.deepEqual(index.groups, [{ name: 'all', projects: ['app', 'bare', 'broken'] }]);
   assert.ok(data<SiteGraph>(out, 1).strings.includes('__proto__'));
   const html = readFileSync(join(out, 'index.html'), 'utf8');
@@ -90,10 +92,10 @@ test('--project leaves the others out, groups included, and --json lists what wa
   const cwd = folder();
   const answered = await cli(['site', '--store', store, '--project', 'bare', '--json'], cwd);
   assert.equal(answered.code, 0, answered.err);
-  const result = JSON.parse(answered.out) as { out: string; projects: { name: string }[] };
+  const result = JSON.parse(answered.out) as { out: string; projects: { project: string }[] };
   assert.equal(result.out, join(cwd, 'sharedgraph-site'));
   assert.deepEqual(
-    result.projects.map(({ name }) => name),
+    result.projects.map(({ project }) => project),
     ['bare'],
   );
   const index = data<SiteIndex>(result.out, 0);
@@ -109,7 +111,8 @@ test('a dry run writes nothing, and wrong requests change nothing', async () => 
   assert.match(dry.out, /^Would write /m);
   assert.deepEqual(readdirSync(cwd), []);
   const unknown = await cli(['site', '--store', store, '--project', 'nope'], cwd);
-  assert.equal(unknown.code, 2);
+  assert.equal(unknown.code, 1);
+  assert.match(unknown.err, /^project\.unknown: /);
   assert.deepEqual(readdirSync(cwd), []);
   writeFileSync(join(cwd, 'mine.txt'), 'x');
   const taken = await cli(['site', '--store', store, '--out', '.'], cwd);

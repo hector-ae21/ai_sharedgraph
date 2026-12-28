@@ -210,6 +210,7 @@ class GitStore implements Store {
     project: string,
     destination: string,
     accept?: (dir: string, meta: GraphMeta) => Promise<void>,
+    authenticate?: (dir: string, meta: GraphMeta) => Promise<void>,
   ): Promise<GraphBundle> {
     const branch = branchOf(project);
     const revision = (await this.remote.heads(branch)).get(branch);
@@ -222,7 +223,7 @@ class GitStore implements Store {
         const content = await this.remote.blob(entry.sha, entry.size + 1);
         await writeFile(join(temporary, entry.name), content, { flag: 'wx' });
       }
-      const verified = await verifyBundle(temporary);
+      const verified = await verifyBundle(temporary, authenticate);
       if (verified.files.length + 1 + Number(entries.has(SIGNATURE_FILE)) !== entries.size) {
         throw new BundleError('it holds files that meta.json omits', 'format');
       }

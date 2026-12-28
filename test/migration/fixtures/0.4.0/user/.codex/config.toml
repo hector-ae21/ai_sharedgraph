@@ -1,0 +1,4 @@
+# Added by sharedgraph setup.
+[mcp_servers.sharedgraph]
+command = "{{NODE:1}}"
+args = ["{{BIN:1}}", "mcp"]

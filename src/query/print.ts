@@ -72,8 +72,10 @@ function printImpact(answer: ImpactAnswer): string[] {
 
 function printGroup(group: GroupImpact): string[] {
   const { proven, nameOnly, projects, omitted } = group;
+  const named = ({ name, file }: CrossLink): string =>
+    file === name || file.endsWith(`/${name}`) ? shown(name) : name;
   const place = (link: CrossLink): string =>
-    `${link.project}: ${link.name} ${shown(link.file)}:${link.line} ${link.relation} ${link.symbol}${link.test ? ' (test)' : ''}`;
+    `${link.project}: ${named(link)} ${shown(link.file)}:${link.line} ${link.relation} ${link.symbol}${link.test ? ' (test)' : ''}`;
   const lines = [`group ${group.name}`];
   if (proven.length) {
     lines.push('proven links:', ...proven.map((link) => `${link.depth} ${place(link)}`));

@@ -1,0 +1,8 @@
+version: 1
+stores:
+  example.invalid/acme: {{STORE:2}}
+signing:
+  policy: require
+  signers:
+    fixture: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILV3F/mw2CiKInVC9X/zs4aTX0IM5vMW2NsCn4rbRGk8
+stats: true

@@ -1,4 +1,4 @@
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { longPathHint, SharedgraphError } from '../core/errors.js';
 import { git, runGit } from '../core/exec.js';
@@ -15,6 +15,10 @@ export const NOT_FOUND_HINT =
 const LIST_TIMEOUT_MS = 30_000;
 const TRANSFER_TIMEOUT_MS = 300_000;
 const LOCK_WAIT_MS = TRANSFER_TIMEOUT_MS;
+const MAX_BRANCHES = 2000;
+const MAX_BRANCH_BYTES = 64 * 1024 * 1024;
+const MAX_TRANSFER_BYTES = 2 * 1024 * 1024 * 1024;
+const MEASURE_EVERY_MS = 250;
 
 /** Object plumbing on the local bare repository of a store, and its exchange with the remote. */
 export class Remote {
@@ -23,6 +27,7 @@ export class Remote {
   private constructor(
     private readonly target: string,
     private readonly dir: string,
+    private readonly bounded: boolean,
   ) {}
 
   /**
@@ -30,7 +35,8 @@ export class Remote {
    *
    * @param url - Git URL or path of a local repository.
    * @param into - The Git folder to hold its objects, instead of the one under
-   * the home folder.
+   * the home folder. Only without it are the branches and the bytes of a
+   * fetch limited, as for a store.
    * @returns The connection to the store.
    * @throws {@link SharedgraphError} `config.invalid` when `url` is not a URL or a path.
    */
@@ -41,13 +47,15 @@ export class Remote {
     const local = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/\\]{2,}:/.test(url);
     const target = local ? resolve(url) : url;
     const dir = into ?? storeDir(target);
-    const remote = new Remote(target, dir);
-    await remote.locked(async () => {
-      if (await exists(join(dir, 'HEAD'))) return;
-      await mkdir(dirname(dir), PRIVATE_FOLDER);
-      await git(['init', '--bare', '--quiet', dir]);
-    });
+    const remote = new Remote(target, dir, into === undefined);
+    await remote.locked(() => remote.prepare());
     return remote;
+  }
+
+  private async prepare(): Promise<void> {
+    if (await exists(join(this.dir, 'HEAD'))) return;
+    await mkdir(dirname(this.dir), PRIVATE_FOLDER);
+    await git(['init', '--bare', '--quiet', this.dir]);
   }
 
   /**
@@ -85,6 +93,12 @@ export class Remote {
         pattern.endsWith('*') ? branch.startsWith(pattern.slice(0, -1)) : branch === pattern,
       );
     const found = new Map([...all].filter(([branch]) => wanted(branch)));
+    if (this.bounded && found.size > MAX_BRANCHES) {
+      throw new SharedgraphError(
+        'git.failed',
+        `The store has more than ${MAX_BRANCHES} graph branches.`,
+      );
+    }
     const missing: string[] = [];
     for (const [branch, sha] of found) {
       const local = await this.plumb(['cat-file', '-e', `${sha}^{commit}`]);
@@ -96,7 +110,8 @@ export class Remote {
         (branch) => `+refs/heads/${branch}:refs/remotes/store/${branch}`,
       );
       try {
-        await this.network(
+        await this.prepare();
+        await this.receive(
           [
             '-c',
             'gc.autoDetach=false',
@@ -108,7 +123,7 @@ export class Remote {
             this.target,
             ...refspecs,
           ],
-          TRANSFER_TIMEOUT_MS,
+          refspecs.length,
         );
       } catch (error) {
         this.forget();
@@ -230,6 +245,44 @@ export class Remote {
     return found;
   }
 
+  /**
+   * Fetches, stopping once more bytes arrive than the branches of a store may
+   * take. What the store has sent so far is then deleted with its folder.
+   */
+  private async receive(args: string[], branches: number): Promise<void> {
+    if (!this.bounded) {
+      await this.network(args, TRANSFER_TIMEOUT_MS);
+      return;
+    }
+    const limit = Math.min(branches * MAX_BRANCH_BYTES, MAX_TRANSFER_BYTES);
+    const before = await size(this.dir);
+    const exceeded = new AbortController();
+    let measuring = Promise.resolve();
+    const measure = async (): Promise<void> => {
+      if ((await size(this.dir)) - before > limit) exceeded.abort();
+    };
+    const timer = setInterval(() => {
+      measuring = measuring.then(measure);
+    }, MEASURE_EVERY_MS);
+    let failure: unknown;
+    try {
+      await this.network(args, TRANSFER_TIMEOUT_MS, exceeded.signal);
+    } catch (error) {
+      failure = error;
+    } finally {
+      clearInterval(timer);
+      await measuring;
+    }
+    await measure();
+    if (exceeded.signal.aborted) {
+      await rm(this.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      throw new SharedgraphError('git.failed', 'The store sent more than a store may hold.', {
+        hint: 'Check what its branches hold.',
+      });
+    }
+    if (failure) throw failure;
+  }
+
   private async fallbackIdentity(): Promise<Record<string, string>> {
     const env: Record<string, string> = {};
     for (const [key, variable, fallback] of [
@@ -286,14 +339,20 @@ export class Remote {
     return env;
   }
 
-  private async network(args: string[], timeoutMs: number): Promise<RunResult> {
+  private async network(
+    args: string[],
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<RunResult> {
     let result: RunResult;
     try {
       result = await this.plumb(
         ['-c', 'credential.interactive=never', '-c', 'core.askPass=', ...args],
         {
           timeoutMs,
+          remote: true,
           env: await this.silent(),
+          ...(signal && { signal }),
         },
       );
     } catch (error) {
@@ -371,6 +430,22 @@ export function classify(result: RunResult): SharedgraphError {
 
 function readable(text: string): string {
   return redact(clean(text.trim())).slice(0, 1000);
+}
+
+/** Bytes of the files below a folder; one that goes away meanwhile counts as none. */
+async function size(folder: string): Promise<number> {
+  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
+  const sizes = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) return size(path);
+      return stat(path).then(
+        (info) => info.size,
+        () => 0,
+      );
+    }),
+  );
+  return sizes.reduce((total, bytes) => total + bytes, 0);
 }
 
 async function exists(path: string): Promise<boolean> {

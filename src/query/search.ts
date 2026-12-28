@@ -387,6 +387,7 @@ export class Search {
     const innermost = (definitions: Definition[]): Definition | null => {
       let best: Definition | null = null;
       for (const definition of definitions) {
+        if (this.expired()) break;
         if (definition.kind !== 'function' || definition.line > line) continue;
         if (best && definition.line <= best.line) continue;
         if (blockEnd(source.lines, definition.line) >= line) best = definition;
@@ -466,7 +467,7 @@ export class Search {
     }
     const candidates = receiver.kind === 'construct' ? classes : functions;
     if (!candidates.length) return 'external';
-    return assign({ ...call, receiver }, candidates, this.types);
+    return assign({ ...call, receiver }, candidates, this.types, () => this.expired());
   }
 }
 

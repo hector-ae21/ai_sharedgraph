@@ -16,7 +16,7 @@ coding agent, without building them again.
 ## Requirements
 
 - Node.js 24 or newer
-- Git
+- Git 2.38 or newer
 - An [engine](#engines), only on the computers that build graphs:
   [graphify](https://pypi.org/project/graphifyy/) by default
 
@@ -88,13 +88,19 @@ branch moved or not.
 
 ```bash
 sharedgraph sync                                   # the store of the current project
-sharedgraph sync git@github.com:acme/graphs.git    # any store
-sharedgraph sync --only app --only web --dry-run
-sharedgraph sync --full --only app                 # after changing how app is built
+sharedgraph sync --store git@github.com:acme/graphs.git  # any store
+sharedgraph sync --project app --project web --dry-run
+sharedgraph sync --full --project app              # after changing how app is built
 sharedgraph remove old-app                         # off the list, graph branch deleted
 ```
 
+`--store` names the store, as in `site`. `sync <store-url>` does the same, and scheduled jobs use
+that form.
+
 A project whose model is `gemini` or `claude` is only built by `sync --yes`.
+
+In a partial clone, queries answer from what the clone holds and fetch nothing. `build` needs
+every file of the commit: `git fetch --refetch --no-filter origin` brings them.
 
 Every build is a full build. The incremental modes of graphify 0.9.134 keep or lose edges
 compared with a full build after files change, so Sharedgraph does not use them.
@@ -202,7 +208,7 @@ repository may be public.
 | `add <repo-url>` | List a project in its store (`--branch`, `--model`, `--exclude`) |
 | `build [path]` | Build the graph of the current commit (`--yes` to allow a model) |
 | `publish [path]` | Publish the graph built on this computer (`--force` over a newer one) |
-| `sync [store-url]` | Publish every project whose branch moved (`--only`, `--full`, `--max`, `--yes`) |
+| `sync` | Publish every project whose branch moved (`--store`, `--project`, `--full`, `--max`, `--yes`) |
 | `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
 | `group list` | List the groups of the store |
 | `group add <group> <project>...` | Put projects in a group, which is made when new |
@@ -233,6 +239,11 @@ output of `mcp` is the protocol, so `--json` changes nothing there. Commands tha
 | 1 | Failed |
 | 2 | Wrong usage |
 | 3 | The graph is outdated or missing |
+
+A failure prints its code and what to do on standard error. With `--json` it is also written to
+standard output as `{ "error": { "code", "message", "hint" } }`. Commands, options, exit codes,
+error codes, `--json` answers and file formats are [stable within a major version](docs/compatibility.md);
+the text output is not.
 
 ## Configuration
 
@@ -394,8 +405,9 @@ signing:
     alice: ssh-ed25519 AAAAC3Nza...
 ```
 
-`SHAREDGRAPH_SIGNING_KEY` names the key instead of `signing.key`. A key with a passphrase has to
-be in the SSH agent. It needs OpenSSH 8.3 or later.
+`SHAREDGRAPH_SIGNING_KEY` names the key instead of `signing.key`. Both take the absolute path of
+a key file, or one that starts with `~/`, never the key itself. A key with a passphrase has to be
+in the SSH agent. It needs OpenSSH 8.3 or later.
 
 Trusted signers are only read from `config.yml`, never from a store: whoever can write a store
 must not choose who is trusted. A store can ask for a policy with `signatures: require` in
@@ -403,8 +415,9 @@ must not choose who is trusted. A store can ask for a policy with `signatures: r
 signatures receives no unsigned graph.
 
 With `require`, `pull` leaves the copy you have when the published graph is not signed by a
-trusted key; with `warn` it takes it and says so. A copy fetched before stays in use. Graphs you
-build yourself are not checked.
+trusted key; with `warn` it takes it and says so. Queries only use a copy whose signature was
+verified when it was fetched, by a signer you still trust: after turning `require` on, run
+`pull`. Graphs you build yourself are not checked.
 
 The signed `meta.json` names its project, so a graph copied to another project is refused. An
 older signed graph that is put back is noticed by the computers that saw a newer one: they refuse
@@ -430,6 +443,9 @@ the secret scan. It exits with 1 on any problem. `--json` gives each one a code:
 The Sharedgraph home folder, with everything in it, is private to your user: mode `0700` on Linux
 and macOS; on Windows an access list for you, the system and administrators, which needs no
 elevation. A `SHAREDGRAPH_HOME` that holds other files is left as it is, and `doctor` says so.
+
+A store may hold 2000 graph branches, a fetch may bring 64 MB for each branch it asks for and 2 GB
+in all, and a graph may expand to 256 MB.
 
 ## Coding agents
 
@@ -499,23 +515,23 @@ cache reads, cache writes and output.
 
 | Questions and model | Mode | Fully correct | Mean tokens | Mean cost (USD) | Tool calls |
 | --- | --- | --- | --- | --- | --- |
-| Small projects, Haiku | No graph | 175/180 | 79.6k | 0.0020 | 2.7 |
-| Small projects, Haiku | graphify | 171/180 | 73.2k | 0.0022 | 2.3 |
-| Small projects, Haiku | Sharedgraph | 177/180 | 66.1k | 0.0016 | 2.1 |
-| Large projects, Haiku | No graph | 88/90 | 92.1k | 0.0026 | 3.9 |
-| Large projects, Haiku | graphify | 90/90 | 96.5k | 0.0027 | 3.6 |
-| Large projects, Haiku | Sharedgraph | 87/90 | 68.6k | 0.0018 | 2.2 |
-| Large projects, Sonnet | No graph | 84/90 | 77.3k | 0.0243 | 2.8 |
-| Large projects, Sonnet | graphify | 87/90 | 76.8k | 0.0271 | 2.6 |
-| Large projects, Sonnet | Sharedgraph | 88/90 | 49.8k | 0.0154 | 1.3 |
+| Small projects, Haiku | No graph | 174/180 | 51.7k | 0.0017 | 2.5 |
+| Small projects, Haiku | graphify | 174/180 | 49.8k | 0.0019 | 2.4 |
+| Small projects, Haiku | Sharedgraph | 177/180 | 43.1k | 0.0013 | 2.2 |
+| Large projects, Haiku | No graph | 86/90 | 62.8k | 0.0023 | 4.0 |
+| Large projects, Haiku | graphify | 87/90 | 75.4k | 0.0029 | 4.2 |
+| Large projects, Haiku | Sharedgraph | 86/90 | 42.8k | 0.0015 | 2.0 |
+| Large projects, Sonnet | No graph | 88/90 | 49.9k | 0.0197 | 2.7 |
+| Large projects, Sonnet | graphify | 87/90 | 50.3k | 0.0240 | 2.4 |
+| Large projects, Sonnet | Sharedgraph | 89/90 | 31.2k | 0.0101 | 1.2 |
 
 Sharedgraph compared with no graph, with 95% intervals over the questions:
 
 | Questions and model | Tokens | Cost per question (USD) | Tool calls | Fully correct (points) |
 | --- | --- | --- | --- | --- |
-| Small projects, Haiku | -17% (-29% to -4%) | -0.0004 (-0.0008 to -0.0001) | -0.6 (-1.3 to -0.1) | +1 (0 to +3) |
-| Large projects, Haiku | -26% (-35% to -14%) | -0.0007 (-0.0012 to -0.0004) | -1.7 (-2.8 to -0.8) | -1 (-4 to +2) |
-| Large projects, Sonnet | -36% (-45% to -24%) | -0.0089 (-0.0148 to -0.0031) | -1.5 (-2.3 to -0.8) | +4 (0 to +11) |
+| Small projects, Haiku | -17% (-28% to -4%) | -0.0003 (-0.0006 to -0.0000) | -0.3 (-0.9 to +0.2) | +2 (-1 to +4) |
+| Large projects, Haiku | -32% (-42% to -19%) | -0.0008 (-0.0012 to -0.0004) | -2.0 (-3.1 to -1.0) | 0 (-7 to +7) |
+| Large projects, Sonnet | -38% (-48% to -24%) | -0.0096 (-0.0137 to -0.0055) | -1.5 (-2.2 to -0.9) | +1 (-2 to +4) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmark/charts/tokens-haiku-dark.svg">
@@ -539,15 +555,15 @@ Sharedgraph compared with no graph, with 95% intervals over the questions:
 
 In the Sharedgraph mode the agent decides whether to call the `sharedgraph` command; the other
 runs only searched and read files. A shell command is the only way to call it, and the runs
-that tried one, denied commands included, are 69 of 180 (Small projects, Haiku), 59 of 90 (Large projects, Haiku), 60 of 90 (Large projects, Sonnet).
+that tried one, denied commands included, are 91 of 180 (Small projects, Haiku), 60 of 90 (Large projects, Haiku), 60 of 90 (Large projects, Sonnet).
 
 Where it does not help:
 
-- Questions that locate a file or ask for something that does not exist: change in mean tokens of +5% (Small projects, Haiku), +5% (Large projects, Haiku), +1% (Large projects, Sonnet).
-- Small projects gain less: total tokens change -17% with Haiku on the small projects and -26% with Haiku and -36% with Sonnet on the large ones.
-- Other question types with no saving in mean tokens: "What it calls" +6% (Small projects, Haiku), "Who calls it" +1% (Small projects, Haiku).
-- Fully correct answers: hugo with Haiku had 27/30 with Sharedgraph and 29/30 without a graph.
-- The Hugo answers with Haiku were read by hand. `hugo-03` asks for the callers inside one package; the graph also lists callers outside it, and in 2 of 5 rounds the model did not discard them. `hugo-01` missed one caller in 1 of 5 rounds.
+- Questions that locate a file or ask for something that does not exist: change in mean tokens of +2% (Small projects, Haiku), 0% (Large projects, Haiku), -1% (Large projects, Sonnet).
+- Small projects gain less: total tokens change -17% with Haiku on the small projects and -32% with Haiku and -38% with Sonnet on the large ones.
+- Fully correct answers: express with Haiku had 27/30 with Sharedgraph and 28/30 without a graph.
+- Fully correct answers: hugo with Haiku had 26/30 with Sharedgraph and 29/30 without a graph.
+- The Hugo answers with Haiku were read by hand. `hugo-01` missed the same caller, `OpenFilesForWriting`, in 3 of 5 rounds, and `hugo-03` ended with an empty answer in 1 of 5 rounds.
 
 Method, raw runs, every table and the limits are in [benchmark](benchmark/README.md).
 
@@ -555,6 +571,8 @@ Method, raw runs, every table and the limits are in [benchmark](benchmark/README
 
 ## Documentation
 
+- [Compatibility](docs/compatibility.md)
+- [Migrating to 1.0](docs/migrating.md)
 - [Adding an engine](docs/adding-an-engine.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)

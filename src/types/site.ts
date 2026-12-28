@@ -1,10 +1,12 @@
+import type { ModelPolicy } from './config.js';
+
 /** Whether the page holds the graph of a project, and why not. */
 export type SiteState = 'published' | 'none' | 'unreadable';
 
 /** One project as the index of a site lists it. */
 export interface SiteProject {
   /** Name inside the store. */
-  name: string;
+  project: string;
   /** Branch of the graph, or the one the store lists when there is none. */
   branch: string;
   /** Whether the page holds its graph. */
@@ -21,10 +23,10 @@ export interface SiteProject {
   committedAt?: string;
   /** Build time in ISO 8601. */
   builtAt?: string;
-  /** Engine id and version. */
-  engine?: string;
+  /** Engine that produced the graph. */
+  engine?: { id: string; version: string };
   /** Model policy of the build. */
-  model?: string;
+  model?: ModelPolicy;
   /** Nodes of the published graph. */
   nodes?: number;
   /** Edges of the published graph. */

@@ -369,7 +369,7 @@ function handChecked(sets) {
     return `${runs - correct} of ${runs}`;
   };
   return [
-    `- The Hugo answers with Haiku were read by hand. \`hugo-03\` asks for the callers inside one package; the graph also lists callers outside it, and in ${missed('hugo-03')} rounds the model did not discard them. \`hugo-01\` missed one caller in ${missed('hugo-01')} rounds.`,
+    `- The Hugo answers with Haiku were read by hand. \`hugo-01\` missed the same caller, \`OpenFilesForWriting\`, in ${missed('hugo-01')} rounds, and \`hugo-03\` ended with an empty answer in ${missed('hugo-03')} rounds.`,
   ];
 }
 

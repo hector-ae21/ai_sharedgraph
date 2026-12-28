@@ -46,13 +46,13 @@ function projectHeader(project: AppProject): HTMLElement {
       : null,
     ', built ',
     project.builtAt ? ago(project.builtAt) : '-',
-    ` with ${project.engine ?? '-'}`,
+    ` with ${engineText(project.engine) || '-'}`,
   );
   return el(
     'header',
     {},
     el('p', {}, el('a', { href: '#/' }, 'All projects')),
-    el('h1', { tabindex: '-1' }, project.name),
+    el('h1', { tabindex: '-1' }, project.project),
     facts,
   );
 }
@@ -96,7 +96,7 @@ async function route(index: AppIndex, moved: boolean): Promise<void> {
   const found = /^#\/p\/(\d{1,9})(?:\/(\d{1,9}))?$/.exec(asked);
   const id = Number(found?.[1]);
   const project = found ? index.projects.find((entry) => entry.data === id) : undefined;
-  document.title = project ? `${project.name} - Sharedgraph` : `${index.store} - Sharedgraph`;
+  document.title = project ? `${project.project} - Sharedgraph` : `${index.store} - Sharedgraph`;
   if (!project) {
     opened = null;
     const view = found ? message('Not found', 'The page holds no such project.') : indexView(index);
@@ -108,12 +108,12 @@ async function route(index: AppIndex, moved: boolean): Promise<void> {
   let model = models.get(id);
   if (!model) {
     opened = null;
-    showMain(message(project.name, 'Loading the graph...'));
+    showMain(message(project.project, 'Loading the graph...'));
     try {
       model = buildModel((await loadData(id, index.generatedAt)) as AppGraph);
     } catch {
       if (location.hash === asked) {
-        showMain(message(project.name, 'The graph of this project could not be loaded.'));
+        showMain(message(project.project, 'The graph of this project could not be loaded.'));
       }
       return;
     }

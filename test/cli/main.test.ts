@@ -72,7 +72,15 @@ test('setup and uninstall change nothing when no agent is installed', async () =
   try {
     const setup = await cli(['setup', '--dry-run']);
     assert.equal(setup.code, 0, setup.err);
-    assert.match(setup.out, /claude-code: not found/);
+    assert.match(setup.out, /claude: not found/);
+    for (const command of ['setup', 'uninstall']) {
+      const { out } = await cli([command, '--dry-run', '--json']);
+      const { agents } = JSON.parse(out) as { agents: { id: string }[] };
+      assert.deepEqual(
+        agents.map(({ id }) => id),
+        ['claude', 'codex', 'cursor', 'gemini', 'copilot'],
+      );
+    }
     assert.match((await cli(['uninstall', '--dry-run'])).out, /Nothing to remove/);
   } finally {
     process.env.PATH = path;

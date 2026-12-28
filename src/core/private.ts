@@ -4,7 +4,7 @@ import { run } from './exec.js';
 import { PRIVATE_FOLDER, home } from './paths.js';
 
 const OWN =
-  /^(?:(?:config\.yml|roots\.json|claude-setup\.json|agents-setup\.json|stats\.json)(?:\..+)?|backups|locks|stores|graphs|work|refreshed|measure|\.private|\.DS_Store)$/;
+  /^(?:(?:config\.yml|roots\.json|claude-setup\.json|agents-setup\.json|stats\.json)(?:\..+)?|backups|locks|stores|graphs|work|refreshed|measure|codebase-memory|plugin-notice|\.private|\.DS_Store)$/;
 const MARKER = '.private';
 const SYSTEM = '*S-1-5-18';
 const ADMINISTRATORS = '*S-1-5-32-544';

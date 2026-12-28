@@ -10,7 +10,7 @@ person names, as in `site --out`.
 
 ## Setting up
 
-You need Node.js 24 or newer and Git.
+You need Node.js 24 or newer and Git 2.38 or newer.
 
 ```bash
 git clone https://github.com/hector-ae21/ai_sharedgraph.git
@@ -22,7 +22,9 @@ npm run coverage   # the tests, with their coverage against the floor
 ```
 
 `npm run verify` never changes a tracked file. Pull requests run it on Linux and Windows with
-Node.js 24 and 26. Tests set `SHAREDGRAPH_HOME` and the home folder to temporary folders and use
+Node.js 24 and 26, and on macOS with Node.js 24.
+They also run the tests with the oldest supported Git. Tests set `SHAREDGRAPH_HOME` and the home
+folder to temporary folders and use
 no network. `npm run test:inspector`, part of `verify`, checks the MCP server with the official
 inspector, which npm downloads the first time.
 
@@ -38,6 +40,16 @@ The tests that need an engine run when `SHAREDGRAPH_TEST_GRAPHIFY` or
 - Commands return their result; only the command line entry point prints.
 - Text that comes from a graph or a store is data. Clean it before printing it.
 
+## The public contract
+
+[Compatibility](docs/compatibility.md) says what a version keeps. A test compares it with
+`test/contract/contract.json` and says what changed and which version step that is. When the
+change is intended, run `npm run contract:update`, review the diff of that file and describe the
+change in the changelog. Do not edit the file by hand.
+
+`test/migration/fixtures` holds what earlier versions wrote. Do not regenerate it with the current
+code; it shows that those files are still read.
+
 ## Making a change
 
 1. Branch as `type/short-description`: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`,
@@ -45,12 +57,12 @@ The tests that need an engine run when `SHAREDGRAPH_TEST_GRAPHIFY` or
 2. Commit with [Conventional Commits](https://www.conventionalcommits.org).
 3. Add or update tests and documentation in the same pull request.
 4. Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` if a user can see the change.
-5. Open the pull request against `v0.x`, the default branch. Merging a new version into it
+5. Open the pull request against `v1.x`, the default branch. Merging a new version into it
    tags it and publishes it.
 
 ## Releasing
 
-A version that reaches `v0.x` is tagged, and `.github/workflows/release.yml` publishes it to npm
+A version that reaches a `vMAJOR.x` branch is tagged, and `.github/workflows/release.yml` publishes it to npm
 with [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is stored.
 The package on npmjs.com needs a trusted publisher for GitHub Actions with these values:
 

@@ -4,7 +4,8 @@ import type { Arguments, OptionSpec } from '../types/index.js';
 
 /**
  * Splits the arguments of a command into positionals and options. `--name value`
- * and `--name=value` are the same, and everything after `--` is positional.
+ * and `--name=value` are the same, an alias counts as the name of its option, and
+ * everything after `--` is positional.
  *
  * @param argv - The arguments after the command words.
  * @param options - The options the command accepts.
@@ -28,20 +29,23 @@ export function parseArgs(argv: string[], options: Record<string, OptionSpec>): 
       continue;
     }
     const equals = arg.indexOf('=');
-    const name = arg.slice(2, equals < 0 ? undefined : equals);
+    const given = arg.slice(2, equals < 0 ? undefined : equals);
+    const name = Object.hasOwn(options, given)
+      ? given
+      : (Object.keys(options).find((key) => options[key]?.aliases?.includes(given)) ?? given);
     const spec = arg.startsWith('--') && Object.hasOwn(options, name) ? options[name] : undefined;
     if (!spec) throw usage(`Unknown option ${clean(equals < 0 ? arg : arg.slice(0, equals))}.`);
     if (spec.type === 'boolean') {
-      if (equals >= 0) throw usage(`--${name} takes no value.`);
+      if (equals >= 0) throw usage(`--${given} takes no value.`);
       parsed.flags.add(name);
       continue;
     }
     let value: string | undefined;
     if (equals >= 0) value = arg.slice(equals + 1);
     else if (!argv[index + 1]?.startsWith('-')) value = argv[(index += 1)];
-    if (value === undefined || value === '') throw usage(`--${name} needs a value.`);
+    if (value === undefined || value === '') throw usage(`--${given} needs a value.`);
     const values = parsed.values.get(name) ?? [];
-    if (values.length > 0 && !spec.multiple) throw usage(`--${name} may be given only once.`);
+    if (values.length > 0 && !spec.multiple) throw usage(`--${given} may be given only once.`);
     parsed.values.set(name, [...values, value]);
   }
   return parsed;

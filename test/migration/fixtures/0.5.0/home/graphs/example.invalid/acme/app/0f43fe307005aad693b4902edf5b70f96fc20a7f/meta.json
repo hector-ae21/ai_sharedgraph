@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "project": {
+    "host": "example.invalid",
+    "owner": "acme",
+    "name": "app",
+    "key": "example.invalid/acme/app"
+  },
+  "branch": "main",
+  "commit": "81eaf42f444cd3fdb33e1a65a28dbfad279c4f80",
+  "committedAt": "2026-01-01T00:00:00Z",
+  "builtAt": "2026-12-28T05:44:43.603Z",
+  "engine": {
+    "id": "graphify",
+    "version": "0.9.134"
+  },
+  "model": "none",
+  "files": [
+    {
+      "path": "graph.json.gz",
+      "bytes": 285,
+      "sha256": "9bfe6f9792653fd101bd3566965aa99106604a7b2c5eae12e081c41219a80e0d"
+    },
+    {
+      "path": "report.md",
+      "bytes": 9,
+      "sha256": "497b7725a00101d6cf82489ef502fb0918962b10aaa7279962ab5ec3edc62533"
+    }
+  ],
+  "counts": {
+    "nodes": 6,
+    "edges": 6
+  },
+  "packages": [
+    "@acme/app"
+  ]
+}

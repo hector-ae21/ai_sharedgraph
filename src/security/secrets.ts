@@ -3,7 +3,12 @@ import { gunzipSync } from 'node:zlib';
 import { SharedgraphError } from '../core/errors.js';
 import { readBounded } from '../core/files.js';
 import { clean } from '../core/text.js';
-import { MAX_EXPANDED_BYTES, MAX_FILE_BYTES } from '../storage/bundle.js';
+import {
+  BundleError,
+  MAX_EXPANDED_BYTES,
+  MAX_FILE_BYTES,
+  parseGraphJson,
+} from '../storage/bundle.js';
 import type { SecretFinding, SecretKind } from '../types/index.js';
 
 const SHOWN = 20;
@@ -116,6 +121,8 @@ function masked(text: string, found: Span[]): string {
   return result + text.slice(from);
 }
 
+const MAX_DEPTH = 128;
+
 /**
  * Collects the findings of one graph. A fingerprint is made of the project, the
  * file, the kind, the assigned name, the source file and the text around the
@@ -154,11 +161,12 @@ class Collector {
     });
   }
 
-  json(file: SecretFinding['file'], value: unknown, source?: string): void {
+  json(file: SecretFinding['file'], value: unknown, source?: string, depth = 0): void {
     if (typeof value === 'string') return this.text(file, value, source);
     if (value === null || typeof value !== 'object') return;
+    if (depth > MAX_DEPTH) throw new BundleError(`${file} is nested too deeply`, 'format');
     if (Array.isArray(value)) {
-      for (const item of value) this.json(file, item, source);
+      for (const item of value) this.json(file, item, source, depth + 1);
       return;
     }
     const named = (value as { source_file?: unknown }).source_file;
@@ -168,7 +176,7 @@ class Collector {
       if (typeof item === 'string' && SENSITIVE.test(key) && looksSecret(item)) {
         this.add(file, 'assigned-secret', key.toLowerCase(), '***', origin);
       }
-      this.json(file, item, origin);
+      this.json(file, item, origin, depth + 1);
     }
   }
 }
@@ -188,8 +196,8 @@ export async function scanBundle(dir: string, project: string): Promise<SecretFi
     readBounded(`${dir}/${file}`, MAX_FILE_BYTES[file]).catch(() => null);
   const graph = await read('graph.json.gz');
   if (graph) {
-    const text = gunzipSync(graph, { maxOutputLength: MAX_EXPANDED_BYTES }).toString('utf8');
-    collector.json('graph.json.gz', JSON.parse(text));
+    const text = gunzipSync(graph, { maxOutputLength: MAX_EXPANDED_BYTES });
+    collector.json('graph.json.gz', parseGraphJson(text));
   }
   const report = await read('report.md');
   if (report) {
