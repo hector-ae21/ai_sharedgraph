@@ -5,7 +5,8 @@ Thanks for taking the time to contribute.
 ## The one rule about the code
 
 Sharedgraph never writes inside a project: no files, hooks or Git configuration. A command
-that needs a place for its data uses the Sharedgraph home folder.
+that needs a place for its data uses the Sharedgraph home folder. The one exception is a folder the
+person names, as in `site --out`.
 
 ## Setting up
 

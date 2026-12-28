@@ -162,6 +162,37 @@ affected.** graphify 0.9.134 records no call into another package. What the answ
 Package names come from `package.json`, `composer.json`, `pyproject.toml`, `Cargo.toml` and
 `go.mod` when the graph is built; run `sync --full` for graphs published before 0.5.0.
 
+## Static page of a store
+
+`site` writes a web page of a store: its projects, with their state, commit, build date and size,
+its groups, and for each graph an overview, a search and the neighbors of each symbol.
+
+```bash
+sharedgraph site --out ~/graphs-page                          # the store of the current project
+sharedgraph site --store git@github.com:acme/graphs.git --out public
+sharedgraph site --out ~/graphs-page --project app --project web  # only these
+```
+
+The page is one folder with `index.html`, `assets` and `data`. Without `--out` it is
+`sharedgraph-site` in the current folder, and the command stops if that is inside a Git working
+tree: it only writes in a project when you name a folder there. Open `index.html` in a browser, or serve the folder from a web
+server at any path. The page loads nothing from other servers.
+
+**Anyone who can open the page can read the names it holds**: projects, branches, files and
+symbols, how they relate, repository addresses and commits. It holds no source code, and the
+comments that graphify keeps in a graph are left out. Sharedgraph cannot tell whether a store is
+private, so it says this every time. The page asks search engines not to index it, which does not
+limit who can open it.
+
+`--out` must be a folder that is new, empty or holds an earlier page. Only the files of the page
+are replaced or removed, so other files there stay. Graphs are read with the same checks and
+[signature policy](#signatures) as `pull`. A project whose graph cannot be read is listed as such,
+and the command then exits with 1.
+
+To publish the page, copy the folder to any static web hosting you control. With GitHub Pages,
+check who will be able to see the site before you publish it: a site built from a private
+repository may be public.
+
 ## Commands
 
 | Command | What it does |
@@ -180,6 +211,7 @@ Package names come from `package.json`, `composer.json`, `pyproject.toml`, `Carg
 | `status` | Say which graph this project has and how old it is |
 | `verify [path]` | Check a published graph, or every one of the store (`--all`) |
 | `doctor` | Check what Sharedgraph needs |
+| `site` | Write a static web page of a store (`--out`, `--project`, `--store`) |
 | `mcp` | Serve the queries to coding agents over MCP |
 | `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`, `--within`) |
 | `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`, `--within`) |
