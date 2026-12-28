@@ -1,7 +1,9 @@
 import type { Dirent } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { noteRefresh } from '../core/backoff.js';
 import { SharedgraphError } from '../core/errors.js';
+import { inParallel } from '../core/parallel.js';
 import { currentProject } from '../core/project.js';
 import { rememberRoot } from '../core/roots.js';
 import { clean, redact } from '../core/text.js';
@@ -48,18 +50,6 @@ export async function findRepositories(under: string): Promise<string[]> {
   return found.sort();
 }
 
-async function inParallel<T, R>(items: T[], task: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async (): Promise<void> => {
-    for (let index = next++; index < items.length; index = next++) {
-      results[index] = await task(items[index] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
-  return results;
-}
-
 /**
  * Fetches the graph of every project checked out below a folder, four at a
  * time. The store is looked up once for each owner, and one project that fails
@@ -72,7 +62,8 @@ async function inParallel<T, R>(items: T[], task: (item: T) => Promise<R>): Prom
 export async function pullUnder(under: string, dryRun: boolean): Promise<PullOutcome[]> {
   const repositories = await findRepositories(under);
   const projects = new Map<string, { project: ProjectContext; roots: string[] }>();
-  for (const project of await inParallel(repositories, (root) => currentProject(root))) {
+  const found = await inParallel(repositories, PARALLEL, (root) => currentProject(root));
+  for (const project of found) {
     if (!project) continue;
     await rememberRoot(project.id, project.root);
     const known = projects.get(project.id.key);
@@ -90,7 +81,7 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
   const ordered = [...projects.values()].sort((left, right) =>
     left.project.id.key < right.project.id.key ? -1 : 1,
   );
-  return inParallel(ordered, async ({ project, roots }): Promise<PullOutcome> => {
+  const pullOne = async ({ project, roots }: (typeof ordered)[number]): Promise<PullOutcome> => {
     const base = { project: project.id.key, roots };
     try {
       const store = await storeOf(project);
@@ -109,7 +100,7 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
         const { localGraph } = await import('../sync/local.js');
         const { keepsBuild } = await import('../sync/pull.js');
         const local = await localGraph(project.id);
-        if (local && (await keepsBuild(local, graph.meta.commit))) {
+        if (local && (await keepsBuild(local, graph.meta))) {
           return { ...base, state: 'current', commit: local.meta.commit, builtHere: true };
         }
         return { ...base, state: 'available', commit: graph.meta.commit };
@@ -128,5 +119,11 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
       const message = error instanceof Error ? error.message : String(error);
       return { ...base, state: 'failed', error: `${code}: ${redact(clean(message))}` };
     }
+  };
+  return inParallel(ordered, PARALLEL, async (item) => {
+    const outcome = await pullOne(item);
+    const ok = outcome.state !== 'failed' && outcome.state !== 'no-graph';
+    if (!dryRun) await noteRefresh(item.project.id.key, ok);
+    return outcome;
   });
 }

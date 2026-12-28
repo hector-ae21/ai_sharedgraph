@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createGitStoreLayout } from '../../src/storage/git-store.js';
+import { prepareGitStore } from '../../src/storage/git-store.js';
 import type { Engine, GraphMeta, StoreConfig } from '../../src/types/index.js';
 import { folder, gitIn } from '../support/sandbox.js';
 
@@ -23,7 +23,7 @@ export function bare(): string {
 /** A new bare repository that already is a store. */
 export async function newStore(config: StoreConfig = CONFIG): Promise<string> {
   const path = bare();
-  await createGitStoreLayout(path, config);
+  await prepareGitStore(path, config);
   return path;
 }
 

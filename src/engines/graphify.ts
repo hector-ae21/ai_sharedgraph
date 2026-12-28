@@ -49,6 +49,11 @@ export function createGraphifyEngine(
     }
   };
 
+  /**
+   * Extracts every file anew: graphify's incremental modes do not give the nodes
+   * and edges of a full build. The graph returned is the one extraction wrote;
+   * clustering is run only for its report.
+   */
   const build = async (request: BuildRequest): Promise<BuildResult> => {
     if (!MODEL_POLICIES.includes(request.model)) {
       throw new SharedgraphError(

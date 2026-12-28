@@ -29,16 +29,18 @@ export class Remote {
    * Prepares the local bare repository of a store. It does not use the network.
    *
    * @param url - Git URL or path of a local repository.
+   * @param into - The Git folder to hold its objects, instead of the one under
+   * the home folder.
    * @returns The connection to the store.
    * @throws {@link SharedgraphError} `config.invalid` when `url` is not a URL or a path.
    */
-  static async open(url: string): Promise<Remote> {
+  static async open(url: string, into?: string): Promise<Remote> {
     if (url.trim() === '' || url.startsWith('-') || /[\u0000-\u001f]|^[a-z0-9+.-]+::/i.test(url)) {
       throw new SharedgraphError('config.invalid', 'The store URL is not a URL or a path.');
     }
     const local = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/\\]{2,}:/.test(url);
     const target = local ? resolve(url) : url;
-    const dir = storeDir(target);
+    const dir = into ?? storeDir(target);
     const remote = new Remote(target, dir);
     await remote.locked(async () => {
       if (await exists(join(dir, 'HEAD'))) return;
@@ -195,25 +197,27 @@ export class Remote {
   /**
    * Pushes a commit to a branch.
    *
-   * @param commit - The commit.
+   * @param commit - The commit, or `null` to delete the branch.
    * @param branch - The remote branch.
    * @param expected - `undefined` for a fast-forward push; otherwise the commit the
    * branch must be at to be replaced, or `null` when it must not exist.
    * @throws {@link SharedgraphError} `store.conflict` when the branch moved.
    */
-  async push(commit: string, branch: string, expected?: string | null): Promise<void> {
+  async push(commit: string | null, branch: string, expected?: string | null): Promise<void> {
     const ref = `refs/heads/${branch}`;
     const lease = expected === undefined ? [] : [`--force-with-lease=${ref}:${expected ?? ''}`];
     try {
       await this.network(
-        ['push', '--porcelain', ...lease, this.target, `${commit}:${ref}`],
+        ['push', '--porcelain', ...lease, this.target, `${commit ?? ''}:${ref}`],
         TRANSFER_TIMEOUT_MS,
       );
     } catch (error) {
       this.forget();
       throw error;
     }
-    (await heldBranches()?.get(this.target))?.set(branch, commit);
+    const held = await heldBranches()?.get(this.target);
+    if (commit === null) held?.delete(branch);
+    else held?.set(branch, commit);
   }
 
   private async list(): Promise<Map<string, string>> {

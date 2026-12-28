@@ -17,6 +17,9 @@ const ATTEMPTS = 4;
  * @param name - Name of the project inside the store.
  * @param bundle - The graph to publish.
  * @param options - `force` publishes even when the store is the same or newer.
+ * `replaces` is a revision to replace even when its commit looks newer, for a
+ * caller that knows the branch has moved away from it; any other revision is
+ * compared as usual.
  * @returns The revision left in the store, the one it replaced, why nothing was
  * published when that is the case, and what else the user should know.
  * @throws {@link SharedgraphError} `graph.version` when the store holds a graph
@@ -26,7 +29,7 @@ export async function publishGraph(
   store: Store,
   name: string,
   bundle: GraphBundle,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; replaces?: string } = {},
 ): Promise<{
   revision: string;
   replaced: string | null;
@@ -48,7 +51,7 @@ export async function publishGraph(
     } else if (current?.meta && current.meta.project.key !== bundle.meta.project.key) {
       const old = current.meta.project.key;
       warnings.push(`The graph in the store belonged to ${old} and was replaced.`);
-    } else if (current?.meta && !options.force) {
+    } else if (current?.meta && !options.force && current.revision !== options.replaces) {
       const skipped =
         current.meta.commit === bundle.meta.commit
           ? 'same'
@@ -60,7 +63,7 @@ export async function publishGraph(
     const replaced = current?.revision ?? null;
     try {
       const revision = await store.publish(name, bundle, replaced);
-      return { revision, replaced, warnings: [...warnings, ...takeWarnings(store)] };
+      return { revision, replaced, warnings: [...warnings, ...takeWarnings(store, name)] };
     } catch (error) {
       const moved = error instanceof SharedgraphError && error.code === 'store.conflict';
       if (!moved || attempt >= ATTEMPTS) throw error;

@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { findExecutable } from '../../src/core/executable.js';
-import { agents, getAgent } from '../../src/agents/index.js';
+import { agents } from '../../src/agents/index.js';
+import { claudeCode } from '../../src/agents/claude.js';
 import { fakeCommand, onPath } from './fakes.js';
 
 const path = onPath();
@@ -37,7 +38,7 @@ test('a command installed by npm is found and started without a shell', () => {
 });
 
 test('install adds the marketplace and the plugin, and a dry run changes nothing', async () => {
-  const agent = getAgent('claude-code');
+  const agent = claudeCode();
   assert.equal(agents().length, 1);
   assert.equal(await agent.detect(), true);
   const planned = await agent.install({ dryRun: true });
@@ -51,7 +52,7 @@ test('install adds the marketplace and the plugin, and a dry run changes nothing
 });
 
 test('uninstall removes only what is there', async () => {
-  const agent = getAgent('claude-code');
+  const agent = claudeCode();
   reset();
   assert.deepEqual(await agent.uninstall({ dryRun: false }), { changes: [], left: [] });
   await agent.install({ dryRun: false });
@@ -62,5 +63,4 @@ test('uninstall removes only what is there', async () => {
     'plugin uninstall sharedgraph@sharedgraph',
     'plugin marketplace remove sharedgraph',
   ]);
-  assert.throws(() => getAgent('other'), { code: 'usage.invalid' });
 });

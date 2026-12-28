@@ -9,11 +9,13 @@ const MAX_VISITED = 3_000;
 
 /**
  * The shortest chain of calls from one function to another. Calls that cannot
- * be assigned to a definition are not followed.
+ * be assigned to a definition are not followed, and neither are functions outside
+ * `within`, when it is given.
  *
  * @param context - The graph and the project.
  * @param from - Start, written as for `callers`.
  * @param to - End, written the same way.
+ * @param within - Folder of the project every step has to be in.
  * @returns The path, or why there is none.
  */
 export async function callPath(
@@ -21,16 +23,21 @@ export async function callPath(
   from: string,
   to: string,
   opened?: Promise<Repository>,
+  within?: string,
 ): Promise<PathAnswer> {
-  const search = await Search.create(context, false, opened);
+  const search = await Search.create(context, false, opened, within);
   const starts = search.find(from);
   const ends = search.find(to);
   const missing = [...(starts.length ? [] : [clean(from)]), ...(ends.length ? [] : [clean(to)])];
-  const steps = missing.length ? [] : await walk(search, starts, ends);
+  const inside = (definition: Definition): boolean => search.inside(definition.file);
+  const steps = missing.length
+    ? []
+    : await walk(search, starts.filter(inside), ends.filter(inside));
   return {
     kind: 'path',
     from: clean(from),
     to: clean(to),
+    ...(within ? { within: clean(within) } : {}),
     graph: search.state(),
     found: steps.length > 0,
     missing,

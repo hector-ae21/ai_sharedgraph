@@ -7,6 +7,28 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- `sync`, which publishes the graph of every listed project whose branch moved, or of every one
+  with `--full`.
+- `remove`, which takes a project off its store and deletes its graph.
+- `init --ci github|gitlab|gitea`, which writes a scheduled `sync` job in the store.
+- `--within <folder>` for `callers`, `calls` and `path`.
+
+### Changed
+
+- The background refresh waits an hour after a failure or a missing graph, and then a day.
+
+### Fixed
+
+- File names written as GNU long names are no longer cut at 100 characters.
+- A store configuration that was not read first is no longer written over.
+- A graph built on this computer is no longer fetched again when the published one is the same.
+- A damaged note of a measured build no longer stops `measure`.
+- `status` reports a damaged `config.yml` as a store it cannot read instead of failing.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

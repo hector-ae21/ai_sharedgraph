@@ -6,6 +6,8 @@ import { sessionStart } from './hook.js';
 import { init } from './init.js';
 import { publish } from './publish.js';
 import { pull } from './pull.js';
+import { remove } from './remove.js';
+import { sync } from './sync.js';
 import { callees, callers, path } from './query.js';
 import { setup } from './setup.js';
 import { status } from './status.js';
@@ -17,8 +19,10 @@ export const commands: readonly Command[] = [
   setup,
   init,
   add,
+  remove,
   build,
   publish,
+  sync,
   pull,
   status,
   doctor,

@@ -19,4 +19,6 @@ export interface CallOptions {
   tests: boolean;
   /** Largest number of results. */
   limit: number;
+  /** Folder of the project, relative to its root, the other ends of the calls have to be in. */
+  within?: string;
 }

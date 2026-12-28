@@ -1,7 +1,14 @@
 import { resolve } from 'node:path';
+import { noteRefresh } from '../../core/backoff.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { plural } from '../../core/text.js';
-import type { Command, CommandContext, CommandResult, PullOutcome } from '../../types/index.js';
+import type {
+  Command,
+  CommandContext,
+  CommandResult,
+  ProjectContext,
+  PullOutcome,
+} from '../../types/index.js';
 import { usage } from '../args.js';
 import { pullUnder } from '../under.js';
 import {
@@ -52,6 +59,40 @@ async function pullAll(
   };
 }
 
+function notPublished(project: ProjectContext): SharedgraphError {
+  return new SharedgraphError('graph.missing', `No graph is published for ${project.id.key}.`, {
+    hint: 'Build and publish one with sharedgraph build and sharedgraph publish.',
+  });
+}
+
+/** Fetches the graph of one project and notes how it ended for the background refresh. */
+async function pullOne(project: ProjectContext): Promise<CommandResult> {
+  const { pullGraph } = await import('../../sync/pull.js');
+  const missing = notPublished(project);
+  try {
+    const store = await findStore(project);
+    if (!store) {
+      throw new SharedgraphError('graph.missing', missing.message, { hint: await notFoundHint() });
+    }
+    const graph = await pullGraph(project.id, { store });
+    if (!graph) {
+      const entry = findEntry(await store.readConfig(), project.id);
+      const key = entry && (await store.find(entry.name))?.meta?.project.key;
+      throw key && key !== project.id.key ? oldAddress(key) : missing;
+    }
+    await noteRefresh(project.id.key, true);
+    const { meta, updated, keptBuild = false } = graph;
+    const commit = shortCommit(meta.commit);
+    const line = keptBuild
+      ? `Already current: the graph built here of ${commit} is not older than the published one`
+      : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
+    return { data: { dryRun: false, updated, keptBuild, meta }, lines: [line] };
+  } catch (error) {
+    await noteRefresh(project.id.key, false);
+    throw error;
+  }
+}
+
 export const pull: Command = {
   name: 'pull',
   usage: 'pull [path | --under <folder>] [--dry-run]',
@@ -73,16 +114,11 @@ export const pull: Command = {
       return pullAll(context, resolve(context.cwd, under), context.args.flags.has('dry-run'));
     }
     const project = await requireProject(context, context.args.positionals[0]);
-    const missing = new SharedgraphError(
-      'graph.missing',
-      `No graph is published for ${project.id.key}.`,
-      { hint: 'Build and publish one with sharedgraph build and sharedgraph publish.' },
-    );
     if (context.args.flags.has('dry-run')) {
       const store = await requireStore(project);
       const { name } = await requireEntry(store, project.id);
       const published = await store.find(name);
-      if (!published) throw missing;
+      if (!published) throw notPublished(project);
       if (!published.meta) {
         throw new SharedgraphError(
           published.problem ?? 'graph.corrupt',
@@ -94,7 +130,7 @@ export const pull: Command = {
       const { localGraph } = await import('../../sync/local.js');
       const { keepsBuild } = await import('../../sync/pull.js');
       const local = await localGraph(project.id);
-      const kept = local && (await keepsBuild(local, published.meta.commit)) ? local : null;
+      const kept = local && (await keepsBuild(local, published.meta)) ? local : null;
       return {
         data: { dryRun: true, store: store.url, published, keptBuild: kept !== null },
         lines: [
@@ -104,22 +140,6 @@ export const pull: Command = {
         ],
       };
     }
-    const { pullGraph } = await import('../../sync/pull.js');
-    const store = await findStore(project);
-    if (!store) {
-      throw new SharedgraphError('graph.missing', missing.message, { hint: await notFoundHint() });
-    }
-    const graph = await pullGraph(project.id, { store });
-    if (!graph) {
-      const entry = findEntry(await store.readConfig(), project.id);
-      const key = entry && (await store.find(entry.name))?.meta?.project.key;
-      throw key && key !== project.id.key ? oldAddress(key) : missing;
-    }
-    const { meta, updated, keptBuild = false } = graph;
-    const commit = shortCommit(meta.commit);
-    const line = keptBuild
-      ? `Already current: the graph built here of ${commit} is not older than the published one`
-      : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
-    return { data: { dryRun: false, updated, keptBuild, meta }, lines: [line] };
+    return pullOne(project);
   },
 };

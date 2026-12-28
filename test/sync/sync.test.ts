@@ -70,8 +70,6 @@ test('publish and pull', async () => {
   commit(root, 'second.js');
   const next = await publishGraph(store, 'app', await build(root));
   assert.equal(next.replaced, published.revision);
-  const cached = await pullGraph(ID, { store, maxAgeMs: 60_000 });
-  assert.equal(cached?.meta.commit, bundle.meta.commit);
   const updated = await pullGraph(ID, { store });
   assert.ok(updated?.updated);
   assert.notEqual(updated.dir, pulled.dir);

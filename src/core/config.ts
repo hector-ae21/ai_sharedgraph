@@ -22,6 +22,30 @@ export const DEFAULT_EXCLUDE: readonly string[] = [
 ];
 
 /**
+ * The build settings of a project: its own values over the defaults of the store.
+ * Without a store, the graph is built locally and nothing is sent to a model.
+ *
+ * @param config - The store configuration, when there is one.
+ * @param entry - The entry of the project, when it is listed.
+ * @returns Engine, model policy and exclude patterns.
+ */
+export function buildSettings(
+  config?: StoreConfig,
+  entry?: ProjectEntry,
+): { engine: string; model: StoreConfig['defaults']['model']; exclude: string[] } {
+  const defaults = config?.defaults ?? {
+    engine: 'graphify',
+    model: 'none' as const,
+    exclude: [...DEFAULT_EXCLUDE],
+  };
+  return {
+    engine: entry?.engine ?? defaults.engine,
+    model: entry?.model ?? defaults.model,
+    exclude: [...new Set([...defaults.exclude, ...(entry?.exclude ?? [])])],
+  };
+}
+
+/**
  * Checks a name of a project inside a store. It becomes part of a branch name.
  *
  * @param name - The name.

@@ -41,7 +41,12 @@ export async function extractTar(archive: string, destination: string): Promise<
         longName = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(content.toString('utf8'))?.[1];
         continue;
       }
-      if (type === 'g') continue;
+      if (type === 'L') {
+        const end = content.indexOf(0);
+        longName = content.toString('utf8', 0, end < 0 ? content.length : end);
+        continue;
+      }
+      if (type === 'g' || type === 'K') continue;
       const prefix = field(345, 155);
       const name = longName ?? (prefix ? `${prefix}/${field(0, 100)}` : field(0, 100));
       longName = undefined;

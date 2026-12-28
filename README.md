@@ -67,22 +67,82 @@ sharedgraph pull --under ~/code
 sharedgraph -C ~/code/app callers parseConfig
 ```
 
+## Keeping graphs up to date
+
+`sync` publishes the graph of every listed project whose branch is no longer at the commit of
+its published graph. Each one is built from a shallow copy in the Sharedgraph home folder, two
+at a time unless you give `--max`. A project that fails does not stop the others: the command
+lists what happened to each and exits with 1. The store follows the branch, also when the branch
+is moved back.
+
+A new engine version, model or exclusion takes effect when the branch next moves. To publish it
+right away, run `sync --full`, which builds and publishes every selected project whether its
+branch moved or not.
+
+```bash
+sharedgraph sync                                   # the store of the current project
+sharedgraph sync git@github.com:acme/graphs.git    # any store
+sharedgraph sync --only app --only web --dry-run
+sharedgraph sync --full --only app                 # after changing how app is built
+sharedgraph remove old-app                         # off the list, graph branch deleted
+```
+
+A project with `model: gemini` is only built by `sync --yes`.
+
+Every build is a full build. The incremental modes of graphify 0.9.134 keep or lose edges
+compared with a full build after files change, so Sharedgraph does not use them.
+
+### Scheduled job
+
+`init --ci github`, `gitlab` or `gitea` commits a job to the store repository that runs `sync`:
+
+```bash
+sharedgraph init https://github.com/acme/graphs.git --ci github
+```
+
+The job installs Node.js, graphify 0.9.134 and the version of Sharedgraph that wrote it. It
+builds nothing when no branch moved. Running `init --ci` again replaces the file; a file it did
+not write is left alone. GitHub only accepts a workflow from a token with the `workflow` scope.
+
+The job holds no token, only the names of the variables that do:
+
+| Variable | What it is | Where to set it |
+| --- | --- | --- |
+| `SHAREDGRAPH_READ_TOKEN` | Reads the private projects | Repository secret or CI/CD variable |
+| `SHAREDGRAPH_STORE_TOKEN` | Writes to the store (GitLab only) | CI/CD variable |
+
+GitHub and Gitea write to the store with the token of the run. To read other private
+repositories, give `SHAREDGRAPH_READ_TOKEN` a token that can only read the contents of those
+repositories, such as a fine-grained personal access token. On GitHub you can use a GitHub App
+instead: give it read access to contents, install it on the projects, and create its
+installation token in a step of the workflow, as `actions/create-github-app-token` does.
+
+Both tokens are only offered to the server that holds the store, so projects on other servers
+must be public. Projects listed with an SSH address on that server are read over HTTPS. On
+GitLab, also create a pipeline schedule under Build > Pipeline schedules.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `setup`, `uninstall` | Install into the coding agents of this computer, or remove |
-| `init <store-url>` | Create a store in an empty repository, or start using one |
+| `init <store-url>` | Create a store in an empty repository, or start using one (`--ci`) |
 | `add <repo-url>` | List a project in its store (`--branch`, `--model`, `--exclude`) |
 | `build [path]` | Build the graph of the current commit (`--yes` to allow a model) |
 | `publish [path]` | Publish the graph built on this computer (`--force` over a newer one) |
+| `sync [store-url]` | Publish every project whose branch moved (`--only`, `--full`, `--max`, `--yes`) |
+| `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
 | `pull [path]` | Fetch the published graph (`--under <folder>` for all projects below it) |
 | `status` | Say which graph this project has and how old it is |
 | `doctor` | Check what Sharedgraph needs |
-| `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`) |
-| `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`) |
-| `path <from> <to>` | How one function reaches another |
+| `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`, `--within`) |
+| `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`, `--within`) |
+| `path <from> <to>` | How one function reaches another (`--within`) |
 | `measure <questions.yml>` | Compare answers with and without the graph (`--held-out`) |
+
+`--within <folder>` limits an answer to one folder of the project: the callers or callees
+listed, and every step of a path, have to be in it. The function you ask about can be anywhere
+for `callers` and `calls`. The folder is relative to where the command runs.
 
 Every command accepts `--json`, `--help` and `-C <folder>`, which runs it as if started there. Commands that change something accept `--dry-run`.
 
@@ -131,7 +191,9 @@ credential helper or SSH.
 
 The repository is also a Claude Code plugin. At the start of a session it says which graph the
 project has and how old it is, and it gives the agent a skill to query it. It never stops a
-session: when something fails it says nothing.
+session: when something fails it says nothing. It also updates the local copy in the background.
+After a failure or a missing graph it waits an hour before trying that project again, and then a
+day between attempts.
 
 ## Measurements
 

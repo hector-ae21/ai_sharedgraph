@@ -1,5 +1,4 @@
 import { resolve } from 'node:path';
-import { DEFAULT_EXCLUDE } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { git } from '../core/exec.js';
 import { currentProject, parseRemote } from '../core/project.js';
@@ -124,30 +123,6 @@ export async function requireEntry(
   throw new SharedgraphError('project.unknown', `The store does not list ${id.key}.`, {
     hint: 'Add it with sharedgraph add <repo-url>.',
   });
-}
-
-/**
- * The build settings of a project: its own values over the defaults of the store.
- * Without a store, the graph is built locally and nothing is sent to a model.
- *
- * @param config - The store configuration, when there is one.
- * @param entry - The entry of the project, when it is listed.
- * @returns Engine, model policy and exclude patterns.
- */
-export function buildSettings(
-  config?: StoreConfig,
-  entry?: ProjectEntry,
-): { engine: string; model: StoreConfig['defaults']['model']; exclude: string[] } {
-  const defaults = config?.defaults ?? {
-    engine: 'graphify',
-    model: 'none' as const,
-    exclude: [...DEFAULT_EXCLUDE],
-  };
-  return {
-    engine: entry?.engine ?? defaults.engine,
-    model: entry?.model ?? defaults.model,
-    exclude: [...new Set([...defaults.exclude, ...(entry?.exclude ?? [])])],
-  };
 }
 
 /**

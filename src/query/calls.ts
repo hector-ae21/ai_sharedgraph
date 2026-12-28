@@ -56,7 +56,7 @@ async function answer(
   options: CallOptions,
   opened?: Promise<Repository>,
 ): Promise<CallAnswer> {
-  const search = await Search.create(context, options.tests, opened);
+  const search = await Search.create(context, options.tests, opened, options.within);
   const matches = search.find(query);
   const targets = matches.slice(0, MAX_TARGETS);
   const results: CallResult[] = [];
@@ -137,6 +137,7 @@ async function answer(
   return {
     kind,
     query: clean(query),
+    ...(options.within ? { within: clean(options.within) } : {}),
     graph: search.state(),
     found: matches.length > 0,
     targets: targets.map((definition) => toRef(definition, definition)),

@@ -1,4 +1,5 @@
 import { basename, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { isProjectName } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { runGit } from '../core/exec.js';
@@ -10,23 +11,27 @@ import type { GraphMeta, ProjectId, Store } from '../types/index.js';
 import { COPY_LOCK_WAIT_MS, localGraph, removeOldRevisions, setCurrent } from './local.js';
 
 /**
- * Whether a graph built on this computer stays instead of a published one: the
- * published commit is in its history. When the working tree cannot tell, the
- * published graph wins.
+ * Whether a graph built on this computer stays instead of a published one: it is
+ * the published graph itself, or the published commit is in its history. When the
+ * working tree cannot tell, the published graph wins.
  *
  * @param local - The copy held on this computer.
- * @param published - Commit of the published graph.
+ * @param published - Metadata of the published graph.
  * @returns Whether the local build is kept.
  */
 export async function keepsBuild(
   local: { meta: GraphMeta; builtIn?: string },
-  published: string,
+  published: GraphMeta,
 ): Promise<boolean> {
   if (!local.builtIn) return false;
+  if (isDeepStrictEqual(local.meta, published)) return true;
   try {
-    const { code } = await runGit(['merge-base', '--is-ancestor', published, local.meta.commit], {
-      cwd: local.builtIn,
-    });
+    const { code } = await runGit(
+      ['merge-base', '--is-ancestor', published.commit, local.meta.commit],
+      {
+        cwd: local.builtIn,
+      },
+    );
     return code === 0;
   } catch {
     return false;
@@ -37,8 +42,7 @@ export async function keepsBuild(
  * Brings the copy of a project graph up to date.
  *
  * @param id - The project.
- * @param options - The store to use instead of the resolved one, and the age
- * under which the local copy is returned without using the network.
+ * @param options - The store to use instead of the resolved one.
  * @returns The local copy and whether it changed, or `null` when there is no
  * store or no published graph for the project. `keptBuild` is set when a graph
  * built here was kept instead of the published one.
@@ -47,18 +51,12 @@ export async function keepsBuild(
  */
 export async function pullGraph(
   id: ProjectId,
-  options: { store?: Store; maxAgeMs?: number } = {},
+  options: { store?: Store } = {},
 ): Promise<{ meta: GraphMeta; dir: string; updated: boolean; keptBuild?: true } | null> {
   return withLock(
     `pull:${id.key}`,
     async () => {
       const local = await localGraph(id);
-      if (local && options.maxAgeMs !== undefined) {
-        const age = Date.now() - Date.parse(local.fetchedAt);
-        if (age >= 0 && age < options.maxAgeMs) {
-          return { meta: local.meta, dir: local.dir, updated: false };
-        }
-      }
       const store = options.store ?? (await resolveStore(id));
       if (!store) return null;
       const name = await storeName(store, id);
@@ -72,7 +70,7 @@ export async function pullGraph(
         );
       }
       if (remote.meta.project.key !== id.key) return null;
-      if (local?.builtIn && (await keepsBuild(local, remote.meta.commit))) {
+      if (local?.builtIn && (await keepsBuild(local, remote.meta))) {
         await setCurrent(id, basename(local.dir), { builtIn: local.builtIn });
         return { meta: local.meta, dir: local.dir, updated: false, keptBuild: true as const };
       }

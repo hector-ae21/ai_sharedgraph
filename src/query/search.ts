@@ -76,6 +76,7 @@ export class Search {
     private readonly repository: Repository,
     private readonly origins: Origins,
     private readonly tests: boolean,
+    private readonly within: string | undefined,
   ) {}
 
   /**
@@ -89,10 +90,11 @@ export class Search {
     context: QueryContext,
     tests: boolean,
     opened?: Promise<Repository>,
+    within?: string,
   ): Promise<Search> {
     const repository = await (opened ?? Repository.open(context.project.root, context.meta.commit));
     const origins = await Origins.read(repository);
-    const search = new Search(context, repository, origins, tests);
+    const search = new Search(context, repository, origins, tests, within);
     await search.index();
     return search;
   }
@@ -146,6 +148,7 @@ export class Search {
         const link = await this.graphLink(edge, target);
         if (!link) continue;
         const { file, line } = link.at;
+        if (!this.inside(file)) continue;
         const foreign = await this.foreignAt(file, line, target);
         if (!foreign) keep(links, link);
         else if (foreign === 'produced') {
@@ -155,7 +158,7 @@ export class Search {
     }
     const names = [...new Set(targets.map((target) => target.name))];
     let files = (await this.repository.search(names)).filter(
-      (file) => this.tests || !isTestPath(file),
+      (file) => this.inside(file) && (this.tests || !isTestPath(file)),
     );
     if (files.length > MAX_FILES) {
       this.skippedFiles += files.length - MAX_FILES;
@@ -200,7 +203,7 @@ export class Search {
     const loose: Loose[] = [];
     for (const edge of this.outOf.get(from.key) ?? []) {
       const to = this.byKey.get(this.aliases.get(edge.target) ?? edge.target);
-      if (!to || this.changedSource(edge)) continue;
+      if (!to || !this.inside(to.file) || this.changedSource(edge)) continue;
       const file = String(edge.source_file ?? from.file).replace(/\\/g, '/');
       if (!this.repository.has(file)) continue;
       const line = lineOf(edge) || from.line;
@@ -220,7 +223,7 @@ export class Search {
         const foreign = this.foreign(from.file, source, row, from, call.receiver);
         if (foreign === 'declared') continue;
         const to = this.resolve({ ...call, file: from.file, source, enclosing: from });
-        if (to === 'external') continue;
+        if (to === 'external' || (to !== 'unresolved' && !this.inside(to.file))) continue;
         const at = { file: from.file, line: row + 1 };
         if (foreign || to === 'unresolved') {
           if (!this.graphSites.has(site(from.file, row + 1, call.name))) {
@@ -235,6 +238,16 @@ export class Search {
       }
     }
     return { links: [...links.values()], loose };
+  }
+
+  /**
+   * Whether a file is in the folder the search is limited to.
+   *
+   * @param file - Path relative to the project root, with `/`.
+   * @returns Always `true` without such a folder.
+   */
+  inside(file: string): boolean {
+    return !this.within || file.startsWith(`${this.within}/`);
   }
 
   /**
