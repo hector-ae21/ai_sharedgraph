@@ -51,6 +51,9 @@ export const publish: Command = {
     const commit = shortCommit(bundle.meta.commit);
     if (context.args.flags.has('dry-run')) {
       const current = await store.find(name);
+      const { allow } = await store.readConfig();
+      const { assertNoSecrets } = await import('../../security/secrets.js');
+      await assertNoSecrets(bundle.dir, name, allow);
       return {
         data: { dryRun: true, store: store.url, name, meta: bundle.meta, current },
         lines: [

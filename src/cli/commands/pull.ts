@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { noteRefresh } from '../../core/backoff.js';
 import { SharedgraphError } from '../../core/errors.js';
-import { plural } from '../../core/text.js';
+import { clean, plural } from '../../core/text.js';
 import type {
   Command,
   CommandContext,
@@ -41,8 +41,9 @@ async function pullAll(
   const count = (state: PullOutcome['state']): number =>
     projects.filter((project) => project.state === state).length;
   const lines = [];
-  for (const { project, state, commit, error, builtHere } of projects) {
+  for (const { project, state, commit, error, builtHere, warning } of projects) {
     if (state === 'no-graph') continue;
+    if (warning) terminal.err(`warning: ${project}: ${clean(warning)}`);
     const note = builtHere ? ' (built here)' : '';
     lines.push(`${WORDS[state]} ${project} ${error ?? shortCommit(commit ?? '')}${note}`);
   }
@@ -66,7 +67,10 @@ function notPublished(project: ProjectContext): SharedgraphError {
 }
 
 /** Fetches the graph of one project and notes how it ended for the background refresh. */
-async function pullOne(project: ProjectContext): Promise<CommandResult> {
+async function pullOne(
+  project: ProjectContext,
+  { terminal }: CommandContext,
+): Promise<CommandResult> {
   const { pullGraph } = await import('../../sync/pull.js');
   const missing = notPublished(project);
   try {
@@ -81,12 +85,14 @@ async function pullOne(project: ProjectContext): Promise<CommandResult> {
       throw key && key !== project.id.key ? oldAddress(key) : missing;
     }
     await noteRefresh(project.id.key, true);
-    const { meta, updated, keptBuild = false } = graph;
+    const { meta, updated, keptBuild = false, warning } = graph;
+    if (warning) terminal.err(`warning: ${clean(warning)}`);
     const commit = shortCommit(meta.commit);
     const line = keptBuild
       ? `Already current: the graph built here of ${commit} is not older than the published one`
       : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
-    return { data: { dryRun: false, updated, keptBuild, meta }, lines: [line] };
+    const noted = warning ? { warning } : {};
+    return { data: { dryRun: false, updated, keptBuild, meta, ...noted }, lines: [line] };
   } catch (error) {
     await noteRefresh(project.id.key, false);
     throw error;
@@ -140,6 +146,6 @@ export const pull: Command = {
         ],
       };
     }
-    return pullOne(project);
+    return pullOne(project, context);
   },
 };

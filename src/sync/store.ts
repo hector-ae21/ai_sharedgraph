@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { buildSettings } from '../core/config.js';
+import { buildSettings, sendsOutside } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { git } from '../core/exec.js';
 import { inParallel } from '../core/parallel.js';
@@ -11,6 +11,7 @@ import { clean, redact } from '../core/text.js';
 import { Remote } from '../storage/remote.js';
 import type {
   Engine,
+  ModelInput,
   ProjectEntry,
   Store,
   StoreConfig,
@@ -18,6 +19,7 @@ import type {
   SyncOutcome,
 } from '../types/index.js';
 import { buildGraph } from './build.js';
+import { committedFiles } from './committed.js';
 import { publishGraph } from './publish.js';
 
 const PREFIX = 'sync-';
@@ -100,24 +102,30 @@ async function syncProject(
     }
     const meta = published?.meta;
     const before = meta ? { previous: meta.commit } : {};
-    if (!options.full && meta && meta.commit === head && meta.project.key === id.key) {
+    const unsigned = config.signatures === 'require' && !published?.signed;
+    const unchanged = meta && meta.commit === head && meta.project.key === id.key && !unsigned;
+    if (!options.full && unchanged) {
       return { project: name, state: 'current', commit: head, ...before };
     }
-    if (options.dryRun) return { project: name, state: 'available', commit: head, ...before };
-
     const settings = buildSettings(config, entry);
-    if (settings.model !== 'none' && !options.allowModel) {
-      throw new SharedgraphError(
-        'model.denied',
-        `Nothing was sent to the ${settings.model} model; run it again with --yes to agree.`,
-      );
+    const outside = sendsOutside(settings.model);
+    if (options.dryRun && !outside) {
+      return { project: name, state: 'available', commit: head, ...before };
     }
     await fromProject(() => remote.heads(entry.branch));
-    const bundle = await buildGraph(
-      { id, root, ref: `refs/remotes/store/${entry.branch}` },
-      settings,
-      engine,
-    );
+    const ref = `refs/remotes/store/${entry.branch}`;
+    let sends: { sends?: ModelInput } = {};
+    if (outside) {
+      sends = { sends: { model: settings.model, ...(await committedFiles(root, ref)) } };
+      if (options.dryRun) {
+        return { project: name, state: 'available', commit: head, ...before, ...sends };
+      }
+      if (!options.allowModel) {
+        const error = `model.denied: Nothing was sent to the ${settings.model} model; run it again with --yes to agree.`;
+        return { project: name, state: 'failed', commit: head, ...before, ...sends, error };
+      }
+    }
+    const bundle = await buildGraph({ id, root, ref }, settings, engine);
     built = dirname(bundle.dir);
     const result = await publishGraph(
       store,
@@ -132,7 +140,7 @@ async function syncProject(
           ? 'newer'
           : 'published';
     const warnings = result.warnings.length ? { warnings: result.warnings } : {};
-    return { project: name, state, commit: bundle.meta.commit, ...before, ...warnings };
+    return { project: name, state, commit: bundle.meta.commit, ...before, ...warnings, ...sends };
   } finally {
     for (const folder of [copy, ...(built ? [built] : [])]) {
       await rm(folder, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});

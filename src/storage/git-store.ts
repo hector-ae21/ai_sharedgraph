@@ -3,8 +3,16 @@ import { join } from 'node:path';
 import { formatStoreConfig, isProjectName, parseStoreConfig } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { redact } from '../core/text.js';
-import type { GraphBundle, Store, StoreConfig, StoredGraph } from '../types/index.js';
-import { MAX_FILE_BYTES, installFolder, isBundleFile, parseMeta, verifyBundle } from './bundle.js';
+import type { GraphBundle, GraphMeta, Store, StoreConfig, StoredGraph } from '../types/index.js';
+import {
+  BundleError,
+  MAX_FILE_BYTES,
+  SIGNATURE_FILE,
+  installFolder,
+  isBundleFile,
+  parseMeta,
+  verifyBundle,
+} from './bundle.js';
 import { forgetNotFound } from './not-found.js';
 import { renderReadme } from './readme.js';
 import { Remote } from './remote.js';
@@ -195,7 +203,11 @@ class GitStore implements Store {
     return revision ? this.stored(project, revision) : null;
   }
 
-  async fetch(project: string, destination: string): Promise<GraphBundle> {
+  async fetch(
+    project: string,
+    destination: string,
+    accept?: (dir: string, meta: GraphMeta) => Promise<void>,
+  ): Promise<GraphBundle> {
     const branch = branchOf(project);
     const revision = (await this.remote.heads(branch)).get(branch);
     if (!revision) {
@@ -208,15 +220,21 @@ class GitStore implements Store {
         await writeFile(join(temporary, entry.name), content, { flag: 'wx' });
       }
       const verified = await verifyBundle(temporary);
-      if (verified.files.length + 1 !== entries.size) {
-        throw new SharedgraphError('graph.corrupt', 'The graph holds files that meta.json omits.');
+      if (verified.files.length + 1 + Number(entries.has(SIGNATURE_FILE)) !== entries.size) {
+        throw new BundleError('it holds files that meta.json omits', 'format');
       }
+      await accept?.(temporary, verified);
       return verified;
     });
     return { meta, dir: destination };
   }
 
-  async publish(project: string, bundle: GraphBundle, expected: string | null): Promise<string> {
+  async publish(
+    project: string,
+    bundle: GraphBundle,
+    expected: string | null,
+    signature?: Buffer,
+  ): Promise<string> {
     const branch = branchOf(project);
     const meta = await verifyBundle(bundle.dir);
     const names = ['meta.json', ...meta.files.map((file) => file.path)].sort();
@@ -224,6 +242,10 @@ class GitStore implements Store {
     for (const name of names) {
       const sha = await this.remote.writeBlob(await readFile(join(bundle.dir, name)));
       entries.push({ mode: '100644', type: 'blob', sha, name });
+    }
+    if (signature) {
+      const sha = await this.remote.writeBlob(signature);
+      entries.push({ mode: '100644', type: 'blob', sha, name: SIGNATURE_FILE });
     }
     const tree = await this.remote.writeTree(entries);
     const commit = await this.remote.commit(
@@ -262,13 +284,14 @@ class GitStore implements Store {
       const entry = entries.get('meta.json');
       if (!entry) throw new SharedgraphError('graph.corrupt', 'The graph has no meta.json.');
       const meta = parseMeta(await this.remote.blob(entry.sha, MAX_FILE_BYTES['meta.json']));
+      const signed = entries.has(SIGNATURE_FILE);
       const declared =
-        meta.files.length + 1 === entries.size &&
+        meta.files.length + 1 + Number(signed) === entries.size &&
         meta.files.every((file) => entries.get(file.path)?.size === file.bytes);
       if (!declared) {
         throw new SharedgraphError('graph.corrupt', 'The files do not match meta.json.');
       }
-      return { project, revision, meta };
+      return { project, revision, meta, signed };
     } catch (error) {
       const code = error instanceof SharedgraphError ? error.code : undefined;
       if (code !== 'graph.corrupt' && code !== 'graph.version') throw error;

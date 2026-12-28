@@ -20,6 +20,8 @@ export interface PullOutcome {
   commit?: string;
   /** Set when a graph built here was kept instead of the published one. */
   builtHere?: true;
+  /** What the signature policy `warn` found. */
+  warning?: string;
   /** Set when its owner has no store. */
   noStore?: true;
   /** Why it failed, as `code: message`. */

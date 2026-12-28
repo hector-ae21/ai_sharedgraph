@@ -12,9 +12,15 @@ import { PRIVATE_FOLDER } from '../core/paths.js';
 
 const expand = promisify(gunzip);
 
+/** Name of the signature of `meta.json` in a graph. */
+export const SIGNATURE_FILE = 'meta.json.sig';
+
+type BundleName = GraphFile['path'] | 'meta.json' | typeof SIGNATURE_FILE;
+
 /** Largest accepted size of each file of a bundle, in bytes. */
-export const MAX_FILE_BYTES: Readonly<Record<GraphFile['path'] | 'meta.json', number>> = {
+export const MAX_FILE_BYTES: Readonly<Record<BundleName, number>> = {
   'meta.json': 64 * 1024,
+  [SIGNATURE_FILE]: 16 * 1024,
   'graph.json.gz': 50 * 1024 * 1024,
   'report.md': 5 * 1024 * 1024,
 };
@@ -31,7 +37,7 @@ const DATE = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\
  * @param name - A file name.
  * @returns Whether it is accepted.
  */
-export function isBundleFile(name: string): name is GraphFile['path'] | 'meta.json' {
+export function isBundleFile(name: string): name is BundleName {
   return Object.hasOwn(MAX_FILE_BYTES, name);
 }
 
@@ -103,7 +109,7 @@ export async function verifyBundle(dir: string): Promise<GraphMeta> {
   for (const file of meta.files) {
     const content = await readFileOf(`${dir}/${file.path}`, MAX_FILE_BYTES[file.path]);
     if (content.length !== file.bytes || sha256(content) !== file.sha256) {
-      throw corrupt(`${file.path} does not match its checksum`);
+      throw new BundleError(`${file.path} does not match its checksum`, 'checksum');
     }
     if (file.path === 'graph.json.gz') await checkGraph(content, meta.counts);
   }
@@ -222,7 +228,7 @@ async function checkGraph(packed: Buffer, counts: GraphMeta['counts']): Promise<
   const nodes = isObject(data) ? data.nodes : null;
   const edges = isObject(data) ? (data.links ?? data.edges) : null;
   if (!hasLength(nodes, counts.nodes) || !hasLength(edges, counts.edges)) {
-    throw corrupt('the graph does not hold what meta.json counts');
+    throw new BundleError('the graph does not hold what meta.json counts', 'counts');
   }
 }
 
@@ -230,8 +236,22 @@ function hasLength(value: unknown, length: number): boolean {
   return Array.isArray(value) && value.length === length;
 }
 
+/** A graph that is not valid, with the check it did not pass. */
+export class BundleError extends SharedgraphError {
+  /**
+   * @param problem - What is wrong with the graph.
+   * @param check - The check that failed.
+   */
+  constructor(
+    problem: string,
+    readonly check: 'format' | 'checksum' | 'counts',
+  ) {
+    super('graph.corrupt', `The graph is not valid: ${problem}.`);
+  }
+}
+
 function corrupt(problem: string): SharedgraphError {
-  return new SharedgraphError('graph.corrupt', `The graph is not valid: ${problem}.`);
+  return new BundleError(problem, 'format');
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

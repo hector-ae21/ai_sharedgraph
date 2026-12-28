@@ -39,6 +39,8 @@ test('the schema of meta.json accepts the contract and nothing else', () => {
     counts: { nodes: 0, edges: 0 },
   };
   assert.equal(valid(meta), true);
+  assert.equal(valid({ ...meta, model: 'claude' }), true);
+  assert.equal(valid({ ...meta, model: 'local' }), true);
   assert.equal(valid({ ...meta, formatVersion: 2 }), false);
   assert.equal(valid({ ...meta, files: [{ ...meta.files[0], path: '../x' }] }), false);
 });

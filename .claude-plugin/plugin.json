@@ -1,6 +1,6 @@
 {
   "name": "sharedgraph",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Query the shared code graph of your project: who calls a function, what it calls and how one reaches another",
   "author": {
     "name": "Hector Arrechea",

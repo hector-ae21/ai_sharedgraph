@@ -1,27 +1,20 @@
-import { buildSettings } from '../../core/config.js';
+import { buildSettings, sendsOutside } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
-import { git } from '../../core/exec.js';
 import { clean, plural } from '../../core/text.js';
-import type { Command, CommandContext, ModelPolicy, ProjectContext } from '../../types/index.js';
+import { committedFiles } from '../../sync/committed.js';
+import type { Command, CommandContext, ModelPolicy } from '../../types/index.js';
 import { rememberBuild } from '../built.js';
-import { findEntry, findStore, notFoundHint, requireProject, shortCommit } from '../shared.js';
-
-/** Count and size of the committed files, before exclude patterns. */
-async function committedFiles(project: ProjectContext): Promise<{ files: number; bytes: number }> {
-  const output = await git(['ls-tree', '-r', '-l', '-z', project.head], { cwd: project.root });
-  let files = 0;
-  let bytes = 0;
-  for (const line of output.split('\0')) {
-    const size = /^\d+ blob \S+\s+(\d+)\t/.exec(line)?.[1];
-    if (size === undefined) continue;
-    files += 1;
-    bytes += Number(size);
-  }
-  return { files, bytes };
-}
+import {
+  findEntry,
+  findStore,
+  listed,
+  notFoundHint,
+  requireProject,
+  shortCommit,
+} from '../shared.js';
 
 async function allow(context: CommandContext, model: ModelPolicy): Promise<void> {
-  if (model === 'none' || context.args.flags.has('yes')) return;
+  if (!sendsOutside(model) || context.args.flags.has('yes')) return;
   const { terminal } = context;
   if (terminal.interactive && (await terminal.confirm(`Send this to the ${model} model?`))) return;
   throw new SharedgraphError('model.denied', `Nothing was sent to the ${model} model.`, {
@@ -47,8 +40,15 @@ export const build: Command = {
     const entry = config ? findEntry(config, project.id)?.entry : undefined;
     const settings = buildSettings(config, entry);
     const dryRun = context.args.flags.has('dry-run');
-    const size = await committedFiles(project);
-    const plan = { commit: project.head, ...settings, ...size };
+    const { files, bytes } = await committedFiles(project.root, project.head);
+    const outside = sendsOutside(settings.model);
+    const plan = {
+      commit: project.head,
+      ...settings,
+      files: files.length,
+      bytes,
+      ...(outside ? { sends: files } : {}),
+    };
 
     if (settings.model !== 'none' || dryRun) {
       const excluded = settings.exclude.map(clean).join(', ') || 'none';
@@ -56,10 +56,12 @@ export const build: Command = {
         [
           `project: ${project.id.key} at ${shortCommit(project.head)}`,
           `engine: ${settings.engine}, model: ${settings.model}`,
-          `committed files: ${size.files} (${plural(size.bytes, 'byte')}), minus: ${excluded}`,
-          settings.model === 'none'
-            ? 'Nothing is sent to a model.'
-            : `The content of these files may be sent to the ${settings.model} model.`,
+          `committed files: ${files.length} (${plural(bytes, 'byte')}), minus: ${excluded}`,
+          outside
+            ? `The content of these files may be sent to the ${settings.model} model: ${listed(files)}`
+            : settings.model === 'local'
+              ? 'The files stay on this computer: the model is served by Ollama here.'
+              : 'Nothing is sent to a model.',
         ].join('\n'),
       );
     }

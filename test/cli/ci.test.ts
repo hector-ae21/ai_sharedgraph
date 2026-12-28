@@ -148,3 +148,31 @@ test('a server under a path of its host gets the same tokens', () => {
   assert.equal(job.token('https://example.invalid:8443/elsewhere/app.git'), '');
   assert.equal(job.address('git@example.invalid:group/sub/app.git'), `${server}/group/sub/app.git`);
 });
+
+test('the job writes the signing key to a file only when it is given one', () => {
+  const { content } = ciJob('github', '0.3.0');
+  assert.match(content, /SIGNING_KEY: \$\{\{ secrets\.SHAREDGRAPH_SIGNING_KEY \}\}/);
+  const lines = content.split('\n').map((line) => line.trim());
+  const start = lines.indexOf('if [ -n "${SIGNING_KEY:-}" ]; then');
+  const script = [
+    'set -euo pipefail',
+    ...lines.slice(start, lines.indexOf('fi', start) + 1),
+    'if [ -n "${SHAREDGRAPH_SIGNING_KEY:-}" ]; then od -An -c "$SHAREDGRAPH_SIGNING_KEY"; rm "$SHAREDGRAPH_SIGNING_KEY"; fi',
+    '',
+  ];
+  const dir = folder();
+  writeFileSync(join(dir, 'job.sh'), script.join('\n'));
+  const written = (key: string): string => {
+    const env: NodeJS.ProcessEnv = { ...process.env, SIGNING_KEY: key };
+    delete env.SHAREDGRAPH_SIGNING_KEY;
+    const result = spawnSync('git', ['-c', 'alias.job=!bash job.sh', 'job'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.replace(/\s+/g, ' ').trim();
+  };
+  assert.equal(written('a\r\nb'), 'a \\n b \\n');
+  assert.equal(written(''), '');
+});

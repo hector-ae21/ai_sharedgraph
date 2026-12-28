@@ -145,3 +145,17 @@ export async function commitsBehind(root: string, commit: string): Promise<numbe
 export function shortCommit(commit: string): string {
   return commit.slice(0, 10);
 }
+
+const SHOWN_FILES = 20;
+
+/**
+ * File names for a message, the first ones in full and the rest counted.
+ *
+ * @param files - Paths.
+ * @returns One line.
+ */
+export function listed(files: string[]): string {
+  const more = files.length - SHOWN_FILES;
+  const shown = files.slice(0, SHOWN_FILES).map(clean).join(', ') || 'none';
+  return more > 0 ? `${shown} and ${more} more (--json lists them all)` : shown;
+}

@@ -12,6 +12,8 @@ export interface StoredGraph {
   meta: GraphMeta | null;
   /** Why the metadata cannot be read. */
   problem?: ErrorCode;
+  /** Whether it has a signature, which may not be a trusted one. */
+  signed?: boolean;
 }
 
 /** A repository that holds graphs and the list of their projects. */
@@ -26,10 +28,25 @@ export interface Store {
   list(): Promise<StoredGraph[]>;
   /** The graph of a project, or `null` when none is published. */
   find(project: string): Promise<StoredGraph | null>;
-  /** Downloads and verifies the graph of a project into `destination`. */
-  fetch(project: string, destination: string): Promise<GraphBundle>;
-  /** Publishes a graph when the current revision is `expected`, and returns the new one. */
-  publish(project: string, bundle: GraphBundle, expected: string | null): Promise<string>;
+  /**
+   * Downloads and verifies the graph of a project into `destination`. `accept`
+   * sees the files before they are put there; when it throws, nothing is.
+   */
+  fetch(
+    project: string,
+    destination: string,
+    accept?: (dir: string, meta: GraphMeta) => Promise<void>,
+  ): Promise<GraphBundle>;
+  /**
+   * Publishes a graph, with the signature of its `meta.json` when there is one,
+   * when the current revision is `expected`, and returns the new one.
+   */
+  publish(
+    project: string,
+    bundle: GraphBundle,
+    expected: string | null,
+    signature?: Buffer,
+  ): Promise<string>;
   /** Deletes the graph of a project when its current revision is `expected`. */
   remove(project: string, expected: string): Promise<void>;
 }

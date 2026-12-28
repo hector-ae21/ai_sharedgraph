@@ -1,5 +1,10 @@
-/** Which models may receive the content of a project. `none` means local analysis only. */
-export type ModelPolicy = 'none' | 'gemini';
+import type { SignaturePolicy, SigningConfig } from './security.js';
+
+/**
+ * Which model may read the files of a project: none, a model on this computer
+ * (`local`, served by Ollama) or one of a provider.
+ */
+export type ModelPolicy = 'none' | 'local' | 'gemini' | 'claude';
 
 /** One project listed in a store. */
 export interface ProjectEntry {
@@ -23,6 +28,10 @@ export interface StoreConfig {
   defaults: { engine: string; model: ModelPolicy; exclude: string[] };
   /** Projects by their name inside the store. */
   projects: Record<string, ProjectEntry>;
+  /** Signature policy the store asks for. It can only raise the one of the user. */
+  signatures?: SignaturePolicy;
+  /** Fingerprints of secret findings that may be published. */
+  allow?: string[];
 }
 
 /** The content of `config.yml` in the Sharedgraph home folder. */
@@ -33,4 +42,6 @@ export interface UserConfig {
   stores: Record<string, string>;
   /** Executable by engine id, for engines that are not on `PATH`. */
   engines?: Record<string, string>;
+  /** Signing key, trusted signers and signature policies. */
+  signing?: SigningConfig;
 }

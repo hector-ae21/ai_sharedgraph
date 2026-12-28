@@ -2,6 +2,7 @@ import { readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
 import { home } from '../../core/paths.js';
+import { keepPrivate } from '../../core/private.js';
 import { currentProject } from '../../core/project.js';
 import { rememberRoot } from '../../core/roots.js';
 import { clean, plural, redact } from '../../core/text.js';
@@ -35,6 +36,16 @@ export const doctor: Command = {
 
     await check('node', async () => ok(process.versions.node));
     await check('git', async () => ok(await git(['--version'])));
+    await check('home', async () => {
+      const state = await keepPrivate();
+      if (state === 'private') return ok(`${home()} is private to its user`);
+      if (state === 'absent') return ok(`${home()} does not exist yet`);
+      return warn(
+        state === 'shared'
+          ? `${home()} holds other files, so its permissions are left as they are`
+          : `the permissions of ${home()} could not be restricted`,
+      );
+    });
     let configured = true;
     await check('config', async () => {
       try {

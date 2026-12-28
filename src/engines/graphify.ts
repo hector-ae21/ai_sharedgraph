@@ -1,4 +1,5 @@
 import { copyFile, mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
+import { isIP } from 'node:net';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { longPathHint, SharedgraphError } from '../core/errors.js';
 import { MODEL_POLICIES } from '../core/config.js';
@@ -15,7 +16,18 @@ const INSTALL_HINT =
 
 const MODEL_VARIABLE =
   /^(?:ANTHROPIC_|OPENAI_|AZURE_|GEMINI_|GOOGLE_API_KEY$|DEEPSEEK_|MOONSHOT_|KIMI_|OLLAMA_|AWS_|GRAPHIFY_)|_API_KEY$/i;
-const GEMINI_KEY = /^(?:GEMINI_API_KEY|GOOGLE_API_KEY)$/i;
+const ALLOWED: Readonly<Record<ModelPolicy, RegExp | null>> = {
+  none: null,
+  local: /^(?:OLLAMA_MODEL|OLLAMA_API_KEY)$/i,
+  gemini: /^(?:GEMINI_API_KEY|GOOGLE_API_KEY)$/i,
+  claude: /^ANTHROPIC_API_KEY$/i,
+};
+const BACKEND: Readonly<Record<Exclude<ModelPolicy, 'none'>, string>> = {
+  local: 'ollama',
+  gemini: 'gemini',
+  claude: 'claude',
+};
+const PROXY = /^(?:http|https|all|no)_proxy$/i;
 
 /**
  * The graphify engine.
@@ -58,10 +70,11 @@ export function createGraphifyEngine(
     if (!MODEL_POLICIES.includes(request.model)) {
       throw new SharedgraphError(
         'model.denied',
-        `The model policy "${clean(String(request.model))}" is not supported by graphify yet.`,
-        { hint: 'Set the model of this project to none or gemini.' },
+        `The model policy "${clean(String(request.model))}" is not supported by graphify.`,
+        { hint: `Set the model of this project to one of ${MODEL_POLICIES.join(', ')}.` },
       );
     }
+    if (request.model === 'local') localEndpoint();
     const source = resolve(request.source);
     const output = resolve(request.output);
     const inside = relative(source, output);
@@ -93,7 +106,7 @@ export function createGraphifyEngine(
         throw failed(error instanceof Error ? error.message : String(error));
       }
     };
-    const mode = request.model === 'none' ? ['--code-only'] : ['--backend', 'gemini'];
+    const mode = request.model === 'none' ? ['--code-only'] : ['--backend', BACKEND[request.model]];
     const excludes = request.exclude.flatMap((pattern) => ['--exclude', pattern]);
     const result = await invoke(
       ['extract', source, ...mode, '--out', output, '--no-gitignore', ...excludes],
@@ -131,17 +144,60 @@ function supported(version: string): boolean {
 
 /**
  * Variables for graphify. Those that configure a model are removed, except the
- * Gemini keys when the policy allows Gemini.
+ * key the policy allows. For `local` the address of Ollama is set to one on this
+ * computer and no proxy is used.
  */
 function environment(model: ModelPolicy): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {};
+  const allowed = ALLOWED[model];
   for (const name of Object.keys(process.env)) {
-    if (MODEL_VARIABLE.test(name) && !(model === 'gemini' && GEMINI_KEY.test(name))) {
-      env[name] = undefined;
-    }
+    if (MODEL_VARIABLE.test(name) && !allowed?.test(name)) env[name] = undefined;
+    if (model === 'local' && PROXY.test(name)) env[name] = undefined;
+  }
+  if (model === 'local') {
+    env.OLLAMA_BASE_URL = localEndpoint();
+    env.NO_PROXY = '*';
   }
   env.GIT_CEILING_DIRECTORIES = home();
   return env;
+}
+
+/**
+ * The address of Ollama for the policy `local`, from `OLLAMA_BASE_URL` or
+ * `OLLAMA_HOST` as graphify reads them. It has to be this computer, and the model
+ * must not be one Ollama runs in its cloud.
+ *
+ * @throws {@link SharedgraphError} `model.denied`.
+ */
+function localEndpoint(): string {
+  const denied = (problem: string): SharedgraphError =>
+    new SharedgraphError('model.denied', `The model policy "local" was refused: ${problem}.`, {
+      hint: 'Point OLLAMA_BASE_URL at this computer and name a model that runs on it.',
+    });
+  if (/(?:^|[:-])cloud$/i.test(process.env.OLLAMA_MODEL?.trim() ?? '')) {
+    throw denied('OLLAMA_MODEL names a model that runs in the cloud');
+  }
+  const base = process.env.OLLAMA_BASE_URL?.trim();
+  const host = process.env.OLLAMA_HOST?.trim();
+  let address = base || 'http://localhost:11434/v1';
+  if (!base && host) {
+    const full = /^:?\d+$/.test(host) ? `localhost:${host.replace(':', '')}` : host;
+    const url = URL.parse(/^https?:\/\//i.test(full) ? full : `http://${full}`);
+    if (!url) throw denied('OLLAMA_HOST is not an address');
+    if (url.hostname === '0.0.0.0') url.hostname = '127.0.0.1';
+    if (!url.port && !/:\d+(?:\/|$)/.test(full)) url.port = '11434';
+    const path = url.pathname.replace(/\/+$/, '');
+    url.pathname = path.endsWith('/v1') ? path : `${path}/v1`;
+    address = url.href;
+  }
+  const url = URL.parse(address);
+  const name = url?.hostname.replace(/^\[|\]$/g, '') ?? '';
+  const here =
+    name === 'localhost' || name === '::1' || (isIP(name) === 4 && name.startsWith('127.'));
+  if (!url || !/^https?:$/.test(url.protocol) || !here) {
+    throw denied('the address of Ollama is not on this computer');
+  }
+  return url.href;
 }
 
 async function count(graphFile: string): Promise<{ nodes: number; edges: number }> {

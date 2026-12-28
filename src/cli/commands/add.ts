@@ -40,7 +40,7 @@ export const add: Command = {
     model: {
       type: 'string',
       value: '<policy>',
-      help: 'What may be sent to a model: none or gemini',
+      help: 'Which model may read the files: none, local, gemini or claude',
     },
     exclude: {
       type: 'string',

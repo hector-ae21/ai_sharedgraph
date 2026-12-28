@@ -44,6 +44,12 @@ const SYNC = [
   `export GIT_CONFIG_VALUE_1='${CREDENTIAL_HELPER}'`,
   'export GIT_CONFIG_KEY_2="url.$STORE_SERVER/.insteadOf" GIT_CONFIG_VALUE_2="git@$STORE_HOST:"',
   'export GIT_CONFIG_KEY_3="url.$STORE_SERVER/.insteadOf" GIT_CONFIG_VALUE_3="ssh://git@$STORE_HOST/"',
+  'if [ -n "${SIGNING_KEY:-}" ]; then',
+  '  SHAREDGRAPH_SIGNING_KEY="$(mktemp)"',
+  '  export SHAREDGRAPH_SIGNING_KEY',
+  '  trap \'rm -f "$SHAREDGRAPH_SIGNING_KEY"\' EXIT',
+  '  printf "%s\\n" "$SIGNING_KEY" | tr -d "\\r" > "$SHAREDGRAPH_SIGNING_KEY"',
+  'fi',
   'sharedgraph sync "$STORE_URL"',
 ];
 
@@ -92,6 +98,7 @@ jobs:
           STORE_REPOSITORY: \${{ github.repository }}
           STORE_TOKEN: \${{ ${storeToken} }}
           SHAREDGRAPH_READ_TOKEN: \${{ secrets.SHAREDGRAPH_READ_TOKEN }}
+          SIGNING_KEY: \${{ secrets.SHAREDGRAPH_SIGNING_KEY }}
         run: |
           set -euo pipefail
 ${indented(SYNC, 10)}
@@ -110,6 +117,8 @@ function pipeline(version: string): string {
     'export STORE_SERVER="$CI_SERVER_URL" STORE_REPOSITORY="$CI_PROJECT_PATH"',
     'export STORE_TOKEN="$SHAREDGRAPH_STORE_TOKEN"',
     'export SHAREDGRAPH_READ_TOKEN="${SHAREDGRAPH_READ_TOKEN:-}"',
+    'SIGNING_KEY=""',
+    'if [ -n "${SHAREDGRAPH_SIGNING_KEY:-}" ]; then SIGNING_KEY="$(cat "$SHAREDGRAPH_SIGNING_KEY")"; fi',
     ...SYNC,
   ];
   return `${JOB_MARKER}
@@ -166,7 +175,11 @@ export function ciSetup(platform: CiPlatform): string[] {
     ? [
         'Set the CI/CD variable SHAREDGRAPH_STORE_TOKEN to a token that can write to the store',
         read,
+        'To sign the graphs, set the File variable SHAREDGRAPH_SIGNING_KEY to an SSH private key without passphrase',
         'Create a pipeline schedule in the store project',
       ]
-    : [`${read} (repository secret)`];
+    : [
+        `${read} (repository secret)`,
+        'To sign the graphs, set the repository secret SHAREDGRAPH_SIGNING_KEY to an SSH private key without passphrase',
+      ];
 }

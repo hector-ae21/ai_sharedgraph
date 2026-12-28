@@ -16,6 +16,11 @@
         "exclude": { "$ref": "#/$defs/exclude" }
       }
     },
+    "signatures": { "enum": ["off", "warn", "require"] },
+    "allow": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^sg1-[0-9a-f]{32}$" }
+    },
     "projects": {
       "type": "object",
       "propertyNames": {
@@ -37,7 +42,7 @@
   },
   "$defs": {
     "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "model": { "enum": ["none", "gemini"] },
+    "model": { "enum": ["none", "local", "gemini", "claude"] },
     "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
   }
 }
