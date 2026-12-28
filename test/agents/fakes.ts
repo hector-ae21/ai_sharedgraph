@@ -33,12 +33,17 @@ export function onPath(): { dir: string; restore: () => void } {
   };
 }
 
-/** A local copy of a graph, checked at `fetchedAt`. */
-export function localCopy(id: ProjectId, commit: string, fetchedAt: Date = new Date()): void {
+/** A local copy of a graph, empty unless one is given, checked at `fetchedAt`. */
+export function localCopy(
+  id: ProjectId,
+  commit: string,
+  fetchedAt: Date = new Date(),
+  graph: { nodes: unknown[]; edges: unknown[] } = { nodes: [], edges: [] },
+): void {
   const revision = 'a'.repeat(40);
   const dir = join(graphDir(id), revision);
   mkdirSync(dir, { recursive: true });
-  const content = gzipSync(JSON.stringify({ nodes: [], links: [] }));
+  const content = gzipSync(JSON.stringify({ nodes: graph.nodes, links: graph.edges }));
   writeFileSync(join(dir, 'graph.json.gz'), content);
   writeFileSync(
     join(dir, 'meta.json'),
@@ -58,7 +63,7 @@ export function localCopy(id: ProjectId, commit: string, fetchedAt: Date = new D
           sha256: createHash('sha256').update(content).digest('hex'),
         },
       ],
-      counts: { nodes: 0, edges: 0 },
+      counts: { nodes: graph.nodes.length, edges: graph.edges.length },
     }),
   );
   writeFileSync(

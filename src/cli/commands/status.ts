@@ -1,4 +1,3 @@
-import { readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { clean, plural } from '../../core/text.js';
 import type { Command, ErrorCode, ProjectContext } from '../../types/index.js';
@@ -75,7 +74,6 @@ export const status: Command = {
   example: 'sharedgraph status',
   async run(context) {
     const project = await requireProject(context);
-    await readUserConfig();
     const { localGraph } = await import('../../sync/local.js');
     const local = await localGraph(project.id);
     const head = `project: ${project.id.key} at ${shortCommit(project.head)}`;

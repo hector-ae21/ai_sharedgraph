@@ -74,7 +74,7 @@ export async function pinnedGraph(
   return inHome(where.home, async () => {
     const file = join(where.home, 'build.json');
     let local = await localGraph(project.id);
-    let record = JSON.parse(await readFile(file, 'utf8').catch(() => 'null')) as GraphRecord | null;
+    let record = await readRecord(file);
     if (!local || !record || local.meta.commit !== commit) {
       const started = Date.now();
       const bundle = await buildGraph(
@@ -99,6 +99,17 @@ export async function pinnedGraph(
     }
     return { project, meta: local.meta, dir: local.dir, record };
   });
+}
+
+/** What was noted about a build, or `null` when there is no note that can be used. */
+async function readRecord(file: string): Promise<GraphRecord | null> {
+  try {
+    const value = JSON.parse(await readFile(file, 'utf8')) as Partial<GraphRecord> | null;
+    const numbers = [value?.ms, value?.bytes, value?.nodes, value?.edges];
+    return numbers.every((number) => typeof number === 'number') ? (value as GraphRecord) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function at(root: string, pinned: PinnedProject): Promise<boolean> {

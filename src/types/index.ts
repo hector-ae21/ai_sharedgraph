@@ -9,3 +9,4 @@ export type * from './project.js';
 export type * from './query.js';
 export type * from './roots.js';
 export type * from './store.js';
+export type * from './sync.js';

@@ -14,6 +14,8 @@ const README = 'README.md';
 const MAIN_ATTEMPTS = 5;
 const MAX_CONFIG_BYTES = 1024 * 1024;
 
+type TreeEntry = Parameters<Remote['writeTree']>[0][number];
+
 /**
  * Opens a store kept in a Git repository. The network is used by its methods,
  * not by this function.
@@ -85,32 +87,64 @@ export async function prepareGitStore(
 }
 
 /**
- * Turns an empty repository into a store, as {@link prepareGitStore} does.
+ * Commits a file Sharedgraph generates to `main`, leaving the rest as it is. A
+ * file that is already there is replaced only when it carries `marker`.
  *
  * @param url - Git URL or path of a local repository.
- * @param config - The configuration of the new store.
- * @throws {@link SharedgraphError} `store.conflict` when the repository already
- * is a store or holds something else.
+ * @param file - Path inside the repository, with `/`, and the content of the file.
+ * @param options - `marker` is the first line of the generated file, and
+ * `dryRun` only looks at the repository.
+ * @returns Whether the file was, or would be, created, replaced or left as it is.
+ * @throws {@link SharedgraphError} `store.conflict` when the file there was not
+ * generated, and `store.*` when the repository cannot be read or written.
  */
-export async function createGitStoreLayout(url: string, config: StoreConfig): Promise<void> {
-  if ((await prepareGitStore(url, config)) === 'existing') {
-    throw new SharedgraphError('store.conflict', 'The repository already is a graph store.');
+export async function writeStoreFile(
+  url: string,
+  file: { path: string; content: string },
+  options: { marker: string; dryRun?: boolean },
+): Promise<'created' | 'updated' | 'unchanged'> {
+  const remote = await Remote.open(url);
+  let outcome: 'created' | 'updated' | 'unchanged' = 'created';
+  const look = async (head: string | null): Promise<boolean> => {
+    const current = head ? await readPath(remote, head, file.path) : null;
+    if (current !== null && !current.startsWith(`${options.marker}\n`)) {
+      throw new SharedgraphError(
+        'store.conflict',
+        `The store already has a ${file.path} that Sharedgraph did not write.`,
+        { hint: 'Merge the job into it by hand, or move it and run the command again.' },
+      );
+    }
+    outcome = current === null ? 'created' : current === file.content ? 'unchanged' : 'updated';
+    return outcome !== 'unchanged';
+  };
+  if (options.dryRun) {
+    await look((await remote.heads('main')).get('main') ?? null);
+  } else {
+    await commitMain(remote, `Write ${file.path}`, async ({ head }) =>
+      (await look(head)) ? new Map([[file.path, file.content]]) : null,
+    );
   }
+  return outcome;
 }
 
 /**
- * The warnings left by the publications of a store since the last call.
+ * The warnings left by publishing or removing the graph of one project since
+ * they were last taken.
  *
  * @param store - A store.
+ * @param project - Name of the project inside the store.
  * @returns One line for each warning.
  */
-export function takeWarnings(store: Store): string[] {
-  return store instanceof GitStore ? store.warnings.splice(0) : [];
+export function takeWarnings(store: Store, project: string): string[] {
+  if (!(store instanceof GitStore)) return [];
+  const found = store.warnings.get(project) ?? [];
+  store.warnings.delete(project);
+  return found;
 }
 
 class GitStore implements Store {
   private base: string | undefined;
-  readonly warnings: string[] = [];
+  readonly warnings = new Map<string, string[]>();
 
   constructor(
     readonly url: string,
@@ -132,13 +166,15 @@ class GitStore implements Store {
   async writeConfig(next: StoreConfig, message: string): Promise<void> {
     const text = formatStoreConfig(next);
     await commitMain(this.remote, message, async (current) => {
-      this.base ??= current.config?.sha;
       if (current.config?.sha !== this.base) {
         throw new SharedgraphError('store.conflict', `${CONFIG} changed in the store.`, {
           hint: 'Run the command again.',
         });
       }
-      return { config: text, readme: renderReadme(next, await this.list()) };
+      return new Map([
+        [CONFIG, text],
+        [README, renderReadme(next, await this.list())],
+      ]);
     });
     this.base = await this.remote.writeBlob(text);
   }
@@ -196,21 +232,28 @@ class GitStore implements Store {
       `Publish graph of ${project} at ${meta.commit.slice(0, 10)}\n`,
     );
     await this.remote.push(commit, branch, expected);
-    await this.refreshReadme().catch((error: unknown) => {
-      if (!(error instanceof SharedgraphError)) throw error;
-      this.warnings.push(
-        `The graph was published, but the README was not updated: ${error.message}`,
-      );
-    });
+    await this.refreshReadme('published', project);
     return commit;
   }
 
-  private async refreshReadme(): Promise<void> {
-    await commitMain(this.remote, 'Update the README', async (current) =>
-      current.config
-        ? { readme: renderReadme(parseStoreConfig(current.config.text), await this.list()) }
-        : null,
-    );
+  async remove(project: string, expected: string): Promise<void> {
+    await this.remote.push(null, branchOf(project), expected);
+    await this.refreshReadme('removed', project);
+  }
+
+  /** A README that cannot be updated leaves a warning: the graph branch already changed. */
+  private async refreshReadme(done: 'published' | 'removed', project: string): Promise<void> {
+    try {
+      await commitMain(this.remote, 'Update the README', async ({ config }) =>
+        config
+          ? new Map([[README, renderReadme(parseStoreConfig(config.text), await this.list())]])
+          : null,
+      );
+    } catch (error) {
+      if (!(error instanceof SharedgraphError)) throw error;
+      const warning = `The graph was ${done}, but the README was not updated: ${error.message}`;
+      this.warnings.set(project, [...(this.warnings.get(project) ?? []), warning]);
+    }
   }
 
   private async stored(project: string, revision: string): Promise<StoredGraph> {
@@ -272,29 +315,60 @@ async function configEntry(
   return { sha: entry.sha, text: content.toString('utf8') };
 }
 
+/** The entries of a tree with a blob put at a path below it. */
+async function placed(
+  remote: Remote,
+  entries: TreeEntry[],
+  [name = '', ...rest]: string[],
+  blob: string,
+): Promise<TreeEntry[]> {
+  const found = entries.find((entry) => entry.name === name);
+  const others = entries.filter((entry) => entry.name !== name);
+  if (!rest.length) return [...others, { mode: '100644', type: 'blob', sha: blob, name }];
+  if (found && found.type !== 'tree') {
+    throw new SharedgraphError('store.conflict', `${name} in the store is not a folder.`);
+  }
+  const inside = found ? await remote.tree(found.sha) : [];
+  const sha = await remote.writeTree(await placed(remote, inside, rest, blob));
+  return [...others, { mode: '040000', type: 'tree', sha, name }];
+}
+
+/** The text of a file of a commit, or `null` when there is none. */
+async function readPath(remote: Remote, commit: string, path: string): Promise<string | null> {
+  const parts = path.split('/');
+  let tree = commit;
+  for (const [index, name] of parts.entries()) {
+    const entry = (await remote.tree(tree)).find((item) => item.name === name);
+    if (!entry) return null;
+    if (index < parts.length - 1) tree = entry.sha;
+    else if (entry.type === 'blob') {
+      return (await remote.blob(entry.sha, MAX_CONFIG_BYTES)).toString('utf8');
+    }
+  }
+  return null;
+}
+
 async function commitMain(
   remote: Remote,
   message: string,
   change: (current: {
+    head: string | null;
     config: { sha: string; text: string } | null;
-  }) => Promise<{ config?: string; readme: string } | null>,
+  }) => Promise<Map<string, string> | null>,
 ): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     const head = (await remote.heads('main')).get('main') ?? null;
     const entries = head ? await remote.tree(head) : [];
-    const next = await change({ config: head ? await configEntry(remote, head) : null });
-    if (!next) return;
-    const files = new Map([[README, next.readme]]);
-    if (next.config !== undefined) files.set(CONFIG, next.config);
-    const kept = entries.filter((entry) => !files.has(entry.name));
-    let changed = false;
-    for (const [name, content] of files) {
-      const sha = await remote.writeBlob(content);
-      if (entries.find((entry) => entry.name === name)?.sha !== sha) changed = true;
-      kept.push({ mode: '100644', type: 'blob', sha, size: 0, name });
+    const config = head ? await configEntry(remote, head) : null;
+    const files = await change({ head, config });
+    if (!files) return;
+    let next: TreeEntry[] = entries;
+    for (const [path, content] of files) {
+      next = await placed(remote, next, path.split('/'), await remote.writeBlob(content));
     }
-    if (!changed) return;
-    const commit = await remote.commit(await remote.writeTree(kept), head, `${message}\n`);
+    const tree = await remote.writeTree(next);
+    if (head && tree === (await remote.writeTree(entries))) return;
+    const commit = await remote.commit(tree, head, `${message}\n`);
     try {
       await remote.push(commit, 'main');
       return;

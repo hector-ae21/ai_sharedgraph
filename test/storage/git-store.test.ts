@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { createGzip } from 'node:zlib';
 import { writeUserConfig } from '../../src/core/config.js';
 import { compress } from '../../src/storage/bundle.js';
-import { createGitStoreLayout, openGitStore } from '../../src/storage/git-store.js';
+import { openGitStore, prepareGitStore } from '../../src/storage/git-store.js';
 import { resolveStore } from '../../src/storage/resolve.js';
 import { folder, gitIn } from '../support/sandbox.js';
 import { CONFIG, GRAPH, bare, forge, meta, newStore, sha256 } from './fixtures.js';
@@ -61,7 +61,7 @@ test('a new store has its configuration and a README', async () => {
   assert.deepEqual(await store.list(), []);
   assert.equal(await store.find('app'), null);
   assert.match(gitIn(repository, 'show', 'main:README.md'), /\| app \| main \| - \|/);
-  await assert.rejects(createGitStoreLayout(repository, CONFIG), { code: 'store.conflict' });
+  assert.equal(await prepareGitStore(repository, CONFIG), 'existing');
 });
 
 test('configuration changes are commits, and a stale one is refused', async () => {
@@ -215,7 +215,7 @@ test('the store is looked for over the protocol of the project remote first', as
   const id = { host: 'ssh.test', owner: 'acme', name: 'app', key: 'ssh.test/acme/app' };
   const hosted = folder();
   gitIn(hosted, 'init', '--quiet', '--bare', '--initial-branch=main', 'acme/graphs.git');
-  await createGitStoreLayout(join(hosted, 'acme', 'graphs.git'), CONFIG);
+  await prepareGitStore(join(hosted, 'acme', 'graphs.git'), CONFIG);
   const variables: Record<string, string> = { GIT_CONFIG_COUNT: '2' };
   ['git@ssh.test:', 'https://ssh.test/'].forEach((prefix, index) => {
     const base = index === 0 ? pathToFileURL(hosted).href : pathToFileURL(folder()).href;
@@ -240,7 +240,7 @@ test('the store of a project comes from config.yml or the graphs repository', as
   };
   const hosted = folder();
   gitIn(hosted, 'init', '--quiet', '--bare', '--initial-branch=main', 'group/graphs.git');
-  await createGitStoreLayout(join(hosted, 'group', 'graphs.git'), CONFIG);
+  await prepareGitStore(join(hosted, 'group', 'graphs.git'), CONFIG);
   const variables = {
     GIT_CONFIG_COUNT: '1',
     GIT_CONFIG_KEY_0: `url.${pathToFileURL(hosted).href}/.insteadOf`,
@@ -256,13 +256,13 @@ test('the store of a project comes from config.yml or the graphs repository', as
   const later = { ...id, owner: 'other', key: 'example.test/other/app' };
   gitIn(hosted, 'init', '--quiet', '--bare', '--initial-branch=main', 'other/graphs.git');
   assert.equal(await resolveStore(later), null);
-  await createGitStoreLayout(join(hosted, 'other', 'graphs.git'), CONFIG);
+  await prepareGitStore(join(hosted, 'other', 'graphs.git'), CONFIG);
   assert.equal(await resolveStore(later), null, 'the answer is remembered');
 
   const empty = { ...id, owner: 'third', key: 'example.test/third/app' };
   gitIn(hosted, 'init', '--quiet', '--bare', '--initial-branch=main', 'third/graphs.git');
   assert.equal(await resolveStore(empty), null);
-  await createGitStoreLayout('https://example.test/third/graphs.git', CONFIG);
+  await prepareGitStore('https://example.test/third/graphs.git', CONFIG);
   assert.equal((await resolveStore(empty))?.url, 'https://example.test/third/graphs.git');
 
   const configured = await newStore();

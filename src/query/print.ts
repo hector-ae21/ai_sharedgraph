@@ -33,7 +33,7 @@ function printCalls(answer: CallAnswer): string[] {
       `${query}: not in the graph (${state(answer.graph)}). Search the files for it instead.`,
     ];
   }
-  const lines = [`${kind} of ${query} (${state(answer.graph)})`];
+  const lines = [`${kind} of ${query}${scope(answer.within)} (${state(answer.graph)})`];
   targets.forEach((target, index) => {
     if (targets.length > 1) lines.push(`# ${label(target)} ${shown(target.file)}:${target.line}`);
     for (const result of results.filter((item) => item.target === index)) {
@@ -81,11 +81,11 @@ function printPath(answer: PathAnswer): string[] {
   const partial = answer.truncated ? ' The search stopped at its bound.' : '';
   if (!answer.found) {
     return [
-      `no call path from ${answer.from} to ${answer.to} (${state(answer.graph)}).${partial} Search the files instead.`,
+      `no call path from ${answer.from} to ${answer.to}${scope(answer.within)} (${state(answer.graph)}).${partial} Search the files instead.`,
     ];
   }
   return [
-    `path from ${answer.from} to ${answer.to} (${state(answer.graph)})`,
+    `path from ${answer.from} to ${answer.to}${scope(answer.within)} (${state(answer.graph)})`,
     ...answer.steps.map((step, index) => {
       const called = step.at ? ` (called at ${shown(step.at.file)}:${step.at.line})` : '';
       return `${index ? '-> ' : ''}${label(step)} ${shown(step.file)}:${step.line}${called}`;
@@ -95,6 +95,10 @@ function printPath(answer: PathAnswer): string[] {
 
 function label(symbol: SymbolRef): string {
   return symbol.owner ? `${symbol.owner}.${symbol.name}` : symbol.name;
+}
+
+function scope(within: string | undefined): string {
+  return within ? ` within ${shown(within)}` : '';
 }
 
 function state(graph: GraphState): string {

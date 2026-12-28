@@ -50,14 +50,15 @@ projects: {}
   }
 });
 
-test('an invalid config.yml is named once, and status fails', async () => {
+test('an invalid config.yml is named once, and status reports it without failing', async () => {
   const root = project('https://example.invalid/acme/broken.git');
   await writeUserConfig({ version: 1, stores: {} });
   writeFileSync(join(home(), 'config.yml'), 'version: 1\nstores: {nope: x}\n');
   try {
     const status = await cli(['status'], root);
-    assert.equal(status.code, 1);
-    assert.match(status.err, /^config\.invalid: .*config\.yml: stores\.nope: /m);
+    assert.equal(status.code, 3, status.err);
+    assert.match(status.out, /^store: cannot be read \(config\.invalid\)$/m);
+    assert.match(status.out, /^graph: none here; run sharedgraph doctor$/m);
     const doctor = await cli(['doctor'], root);
     assert.equal(doctor.code, 1);
     assert.equal(doctor.out.split('stores.nope').length, 2, doctor.out);

@@ -30,4 +30,6 @@ export interface Store {
   fetch(project: string, destination: string): Promise<GraphBundle>;
   /** Publishes a graph when the current revision is `expected`, and returns the new one. */
   publish(project: string, bundle: GraphBundle, expected: string | null): Promise<string>;
+  /** Deletes the graph of a project when its current revision is `expected`. */
+  remove(project: string, expected: string): Promise<void>;
 }

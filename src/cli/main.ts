@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { exitCodeFor, SharedgraphError } from '../core/errors.js';
 import { withSnapshot } from '../core/snapshot.js';
 import { clean, redact } from '../core/text.js';
+import { packageVersion } from '../core/version.js';
 import type { Command, ErrorCode, OptionSpec, Terminal } from '../types/index.js';
 import { parseArgs, usage } from './args.js';
 import { commands } from './commands/index.js';
@@ -30,26 +30,7 @@ const HINTS: Record<ErrorCode, string> = {
   'git.failed': 'Run sharedgraph doctor and check your Git access.',
 };
 
-/**
- * The version of this package.
- *
- * @returns The `version` of `package.json`.
- */
-export function packageVersion(): string {
-  let folder = new URL('.', import.meta.url);
-  for (;;) {
-    try {
-      const manifest = JSON.parse(readFileSync(new URL('package.json', folder), 'utf8')) as {
-        version: string;
-      };
-      return manifest.version;
-    } catch (error) {
-      const parent = new URL('..', folder);
-      if (parent.href === folder.href) throw error;
-      folder = parent;
-    }
-  }
-}
+export { packageVersion };
 
 function processTerminal(): Terminal {
   return {

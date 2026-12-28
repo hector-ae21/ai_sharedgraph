@@ -90,6 +90,8 @@ export interface CallAnswer {
   kind: 'callers' | 'calls';
   /** The query as written, without control characters. */
   query: string;
+  /** Folder the answer is limited to, when one was given. */
+  within?: string;
   /** The graph behind the answer. */
   graph: GraphState;
   /** Whether a definition matched the query. */
@@ -122,6 +124,8 @@ export interface PathAnswer {
   from: string;
   /** End as written. */
   to: string;
+  /** Folder the answer is limited to, when one was given. */
+  within?: string;
   /** The graph behind the answer. */
   graph: GraphState;
   /** Whether a path was found. */

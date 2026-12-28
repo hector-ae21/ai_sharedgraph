@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, open, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { refreshDue } from '../core/backoff.js';
 import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { currentProject } from '../core/project.js';
 import { knownRoots, rememberRoot } from '../core/roots.js';
@@ -15,7 +16,8 @@ const STALE_BELOW_MS = 24 * STALE_MS;
 /**
  * What a coding agent is told when a session starts in a folder: which graph
  * exists and how to query it. A missing copy, or one checked more than an hour
- * ago, is fetched in the background. In a folder that is not a project but has
+ * ago, is fetched in the background, unless a recent attempt failed or found no
+ * graph. In a folder that is not a project but has
  * known projects with a graph below, it says how many and how to pick one, and
  * copies older than a day are updated, at most once a day for that folder.
  * Nothing read from the graph or the store is free text.
@@ -37,7 +39,7 @@ export async function sessionStart(
     const local = await localGraph(project.id);
     const age = local ? Date.now() - Date.parse(local.fetchedAt) : Number.NaN;
     const text = local ? sessionText(local.meta) : '';
-    if (!(age >= 0 && age < STALE_MS)) {
+    if (!(age >= 0 && age < STALE_MS) && (await refreshDue(project.id.key))) {
       try {
         refresh(project.root);
       } catch {

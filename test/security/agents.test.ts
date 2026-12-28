@@ -3,7 +3,7 @@ import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { sessionStart } from '../../src/agents/session.js';
-import { getAgent } from '../../src/agents/index.js';
+import { claudeCode } from '../../src/agents/claude.js';
 import { main } from '../../src/cli/main.js';
 import { writeUserConfig } from '../../src/core/config.js';
 import { home } from '../../src/core/paths.js';
@@ -35,7 +35,7 @@ const OURS = { name: 'sharedgraph', source: 'github', repo: 'hector-ae21/ai_shar
 
 test('setup stops at a marketplace of another repository with the same name', async () => {
   set([{ name: 'sharedgraph', source: 'github', repo: 'someone/else' }]);
-  await assert.rejects(getAgent('claude-code').install({ dryRun: false }), {
+  await assert.rejects(claudeCode().install({ dryRun: false }), {
     code: 'agent.failed',
     message: /someone\/else/,
   });
@@ -44,7 +44,7 @@ test('setup stops at a marketplace of another repository with the same name', as
 
 test('uninstall removes only what setup installed', async () => {
   rmSync(home(), { recursive: true, force: true });
-  const agent = getAgent('claude-code');
+  const agent = claudeCode();
   set([OURS], [{ id: 'sharedgraph@sharedgraph' }]);
   const kept = await agent.uninstall({ dryRun: false });
   assert.deepEqual(ran(), []);

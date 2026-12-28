@@ -1,16 +1,10 @@
+import { buildSettings } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { git } from '../../core/exec.js';
 import { clean, plural } from '../../core/text.js';
 import type { Command, CommandContext, ModelPolicy, ProjectContext } from '../../types/index.js';
 import { rememberBuild } from '../built.js';
-import {
-  buildSettings,
-  findEntry,
-  findStore,
-  notFoundHint,
-  requireProject,
-  shortCommit,
-} from '../shared.js';
+import { findEntry, findStore, notFoundHint, requireProject, shortCommit } from '../shared.js';
 
 /** Count and size of the committed files, before exclude patterns. */
 async function committedFiles(project: ProjectContext): Promise<{ files: number; bytes: number }> {
