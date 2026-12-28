@@ -33,3 +33,9 @@ test('wrong options are usage errors', () => {
     assert.throws(() => parseArgs(argv, OPTIONS), { code: 'usage.invalid' }, argv.join(' '));
   }
 });
+
+test('an alias counts as the name of its option', () => {
+  const options = { project: { type: 'string', multiple: true, aliases: ['only'] } } as const;
+  const parsed = parseArgs(['--only', 'a', '--project=b'], { ...options });
+  assert.deepEqual(parsed.values.get('project'), ['a', 'b']);
+});

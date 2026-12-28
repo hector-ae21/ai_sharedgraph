@@ -1,5 +1,6 @@
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { clean, redact } from '../../core/text.js';
 import type {
@@ -16,8 +17,10 @@ import type { Repository } from '../../query/repo.js';
 import { usage } from '../args.js';
 import { findEntry, findStore, notFoundHint, requireProject, requireStore } from '../shared.js';
 
-const DEFAULT_LIMIT = 30;
-const DEFAULT_DEPTH = 5;
+/** Most results in a list when `--limit` is not given. */
+export const DEFAULT_LIMIT = 30;
+/** Furthest step `impact` follows when `--depth` is not given. */
+export const DEFAULT_DEPTH = 5;
 
 const WITHIN: OptionSpec = {
   type: 'string',
@@ -42,16 +45,18 @@ async function withinFolder(context: CommandContext, root: string): Promise<stri
 
 /**
  * The graph of a project: the copy held on this computer, or the one pulled
- * from its store, whose warnings are passed on. `hint` says what to do when
- * there is none.
+ * from its store, whose warnings are passed on. A held copy has to meet the
+ * policy `require`. `hint` says what to do when there is none.
  */
 async function heldGraph(
   context: CommandContext,
   id: ProjectContext['id'],
   from: () => Promise<Store | null>,
 ): Promise<{ found: (Pick<QueryContext, 'meta'> & { dir: string }) | null; hint: string }> {
-  const { localGraph } = await import('../../sync/local.js');
-  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = await localGraph(id);
+  const { assertTrusted, localGraph } = await import('../../sync/local.js');
+  const local = await localGraph(id);
+  if (local) assertTrusted(local, id, await readUserConfig());
+  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = local;
   let hint = 'Build and publish one, or search the text of the project.';
   if (!found) {
     const store = await from();

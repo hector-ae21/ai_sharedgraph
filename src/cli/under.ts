@@ -83,6 +83,7 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
   );
   const pullOne = async ({ project, roots }: (typeof ordered)[number]): Promise<PullOutcome> => {
     const base = { project: project.id.key, roots };
+    if (!dryRun) await noteRefresh(project.id.key, false);
     try {
       const store = await storeOf(project);
       if (!store) return { ...base, state: 'no-graph', noStore: true };
@@ -124,7 +125,7 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
   return inParallel(ordered, PARALLEL, async (item) => {
     const outcome = await pullOne(item);
     const ok = outcome.state !== 'failed' && outcome.state !== 'no-graph';
-    if (!dryRun) await noteRefresh(item.project.id.key, ok);
+    if (!dryRun && ok) await noteRefresh(item.project.id.key, true);
     return outcome;
   });
 }

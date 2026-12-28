@@ -248,17 +248,32 @@ test('sync takes the store of the current project and checks its arguments', asy
   await writeUserConfig({ version: 1, stores: { 'example.invalid/acme': store } });
   try {
     assert.deepEqual((await sync([], project())).states, { here: 'published' });
+    const listed = await cli(
+      ['add', urlOf('here'), '--branch', 'main', '--dry-run', '--json'],
+      project(),
+    );
+    assert.equal(JSON.parse(listed.out).project, 'here', listed.err);
   } finally {
     await writeUserConfig({ version: 1, stores: {} });
   }
-  for (const argv of [
-    ['--max', '0'],
-    ['--only', 'nothing'],
-  ]) {
-    const wrong = await cli(['sync', store, ...argv]);
-    assert.equal(wrong.code, 2, wrong.err);
+  assert.equal((await cli(['sync', store, '--max', '0'])).code, 2);
+  for (const option of ['--project', '--only']) {
+    const unknown = await cli(['sync', store, option, 'nothing']);
+    assert.equal(unknown.code, 1, unknown.err);
+    assert.match(unknown.err, /^project\.unknown: /);
   }
   assert.equal((await cli(['sync', 'https://user:pw@example.invalid/g.git'])).code, 2);
+});
+
+test('sync takes the store with --store or as an argument, but not two of them', async () => {
+  const store = await storeOf([]);
+  for (const argv of [['--store', store], [store], [store, '--store', store]]) {
+    const result = await cli(['sync', ...argv]);
+    assert.equal(result.code, 0, result.err);
+  }
+  const other = await cli(['sync', store, '--store', await storeOf([])]);
+  assert.equal(other.code, 2);
+  assert.match(other.err, /^usage\.invalid: --store and the argument name different stores/);
 });
 
 test('copies a killed run left are removed after a day', async () => {

@@ -16,12 +16,14 @@ import type {
   ModelPolicy,
   ProjectId,
 } from '../types/index.js';
+import { assertComplete } from './committed.js';
 import { declaredPackages } from './packages.js';
 import { extractTar } from './tar.js';
 
 const KEEP_MS = 24 * 60 * 60 * 1000;
 const LOCK_WAIT_MS = 10 * 60 * 1000;
 const RUN_FILE = 'source.json';
+const ARCHIVE_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
  * Builds the graph of a commit from a clean export of it, so that uncommitted
@@ -59,6 +61,7 @@ export async function buildGraph(
       cwd,
     },
   );
+  await assertComplete(cwd, commit);
   const committedAt = await git(
     ['log', '-1', '--no-show-signature', '--format=%cI', commit, '--'],
     { cwd },
@@ -97,7 +100,7 @@ export async function buildGraph(
             `--output=${archive}`,
             commit,
           ],
-          { cwd, env: await withoutFilters(cwd) },
+          { cwd, env: await withoutFilters(cwd), timeoutMs: ARCHIVE_TIMEOUT_MS },
         );
         await extractTar(archive, source);
         const built = await chosen.build({

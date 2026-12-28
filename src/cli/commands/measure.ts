@@ -2,14 +2,16 @@ import { resolve } from 'node:path';
 import type { Command } from '../../types/index.js';
 import { usage } from '../args.js';
 
-const MODES = ['none', 'engine', 'sharedgraph'] as const;
-const HELD_OUT = ['only', 'exclude'] as const;
+/** The values `--mode` takes. */
+export const MODES = ['none', 'engine', 'sharedgraph'] as const;
+/** The values `--held-out` takes. */
+export const HELD_OUT = ['only', 'exclude'] as const;
 
 export const measure: Command = {
   name: 'measure',
   usage:
     'measure <questions.yml> --out <folder> --model <model> --max-usd <amount> ' +
-    '[--repeat <n>] [--mode <mode>] [--held-out only|exclude] [--yes] [--dry-run]',
+    '[--repeat <n>] [--mode <mode>]... [--held-out only|exclude] [--yes] [--dry-run]',
   summary: 'Answer the same questions with and without the graph and compare',
   options: {
     out: { type: 'string', value: '<folder>', help: 'Where the results are written' },

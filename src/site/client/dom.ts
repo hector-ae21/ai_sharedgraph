@@ -60,6 +60,11 @@ function sizeText(bytes: number): string {
   return `${(kilo / 1024).toFixed(1)} MB`;
 }
 
+/** An engine with its version, empty when a project has none. */
+function engineText(engine: { id: string; version: string } | undefined): string {
+  return engine ? `${engine.id} ${engine.version}` : '';
+}
+
 /** A date and time as people write them, in the zone of the reader. */
 function dateText(iso: string): string {
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });

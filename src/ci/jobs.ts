@@ -48,6 +48,7 @@ const SYNC = [
   '  export SHAREDGRAPH_SIGNING_KEY',
   '  trap \'rm -f "$SHAREDGRAPH_SIGNING_KEY"\' EXIT',
   '  printf "%s\\n" "$SIGNING_KEY" | tr -d "\\r" > "$SHAREDGRAPH_SIGNING_KEY"',
+  '  unset SIGNING_KEY',
   'fi',
   'sharedgraph sync "$STORE_URL"',
 ];
@@ -120,13 +121,23 @@ ${indented(SYNC, 10)}
 function pipeline(version: string, jobs: EngineJob[]): string {
   const script = [
     'set -euo pipefail',
+    'store_token="$SHAREDGRAPH_STORE_TOKEN"',
+    'read_token="${SHAREDGRAPH_READ_TOKEN:-}"',
+    'key_file="${SHAREDGRAPH_SIGNING_KEY:-}"',
+    'unset SHAREDGRAPH_STORE_TOKEN SHAREDGRAPH_READ_TOKEN SHAREDGRAPH_SIGNING_KEY',
     ...jobs.flatMap((job) => job.pipeline),
     `npm install --global sharedgraph@${version}`,
     'export STORE_SERVER="$CI_SERVER_URL" STORE_REPOSITORY="$CI_PROJECT_PATH"',
-    'export STORE_TOKEN="$SHAREDGRAPH_STORE_TOKEN"',
-    'export SHAREDGRAPH_READ_TOKEN="${SHAREDGRAPH_READ_TOKEN:-}"',
+    'export STORE_TOKEN="$store_token"',
+    'export SHAREDGRAPH_READ_TOKEN="$read_token"',
     'SIGNING_KEY=""',
-    'if [ -n "${SHAREDGRAPH_SIGNING_KEY:-}" ]; then SIGNING_KEY="$(cat "$SHAREDGRAPH_SIGNING_KEY")"; fi',
+    'if [ -n "$key_file" ]; then',
+    '  if [ ! -f "$key_file" ]; then',
+    '    echo "SHAREDGRAPH_SIGNING_KEY has to be a variable of type File." >&2',
+    '    exit 1',
+    '  fi',
+    '  SIGNING_KEY="$(cat "$key_file")"',
+    'fi',
     ...SYNC,
   ];
   return `${JOB_MARKER}

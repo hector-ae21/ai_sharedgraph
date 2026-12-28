@@ -33,6 +33,7 @@ test('remove takes a project off the list and deletes its graph', async () => {
 
   const removed = await run('first', '--json');
   assert.equal(removed.code, 0, removed.err);
+  assert.equal(JSON.parse(removed.out).project, 'first');
   assert.deepEqual(JSON.parse(removed.out).graphDeleted, true);
   assert.equal(branches(store), 'graph/second\ngraph/third\nmain');
   const config = await (await openGitStore(store)).readConfig();

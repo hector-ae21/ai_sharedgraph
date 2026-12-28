@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import { SIGNATURE_POLICIES } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { run } from '../core/exec.js';
@@ -71,15 +72,23 @@ async function sshKeygen(args: string[], input: Buffer): Promise<RunResult> {
 
 /**
  * Signs the bytes of `meta.json` with `ssh-keygen`. A key with a passphrase has
- * to be in the SSH agent; nothing is asked.
+ * to be in the SSH agent; nothing is asked. The value given as the key is never
+ * repeated, since it may be the key itself.
  *
  * @param meta - The bytes of the file.
- * @param key - Path of the private key, or of the public key of an agent.
+ * @param key - Absolute path, or one that starts with `~/`, of the private key or
+ * of the public key of an agent.
  * @returns The signature.
  * @throws {@link SharedgraphError} `signature.unavailable`.
  */
 export async function signMeta(meta: Buffer, key: string): Promise<Buffer> {
-  const result = await sshKeygen(['-Y', 'sign', '-f', key, '-n', NAMESPACE], meta);
+  const path = /^~[\\/]/.test(key) ? join(homedir(), key.slice(2)) : key;
+  if (!isAbsolute(path) || /[\r\n]/.test(path)) {
+    throw new SharedgraphError('signature.unavailable', 'The signing key is not a path.', {
+      hint: 'SHAREDGRAPH_SIGNING_KEY and signing.key take the absolute path of a key file.',
+    });
+  }
+  const result = await sshKeygen(['-Y', 'sign', '-f', path, '-n', NAMESPACE], meta);
   if (result.code !== 0 || !result.stdout.length) {
     throw new SharedgraphError(
       'signature.unavailable',
@@ -210,15 +219,16 @@ export async function checkSigned(
 }
 
 /**
- * Applies a signature policy to a published graph and notes the newest signed
- * one. `require` throws; `warn` answers with the warning.
+ * Applies a signature policy to a published graph. `require` throws; `warn`
+ * answers with the warning. Only `meta.json` and its signature are read.
  *
  * @param policy - The policy that applies.
  * @param dir - Folder of the graph.
  * @param meta - Its metadata.
  * @param id - The project it is going to be used for.
  * @param signers - Trusted public keys by name.
- * @returns The warning, or `undefined` when there is nothing to say.
+ * @returns The warning, or the name of the signer when the graph met the policy;
+ * neither under `off`.
  * @throws {@link SharedgraphError} `signature.*` under `require`.
  */
 export async function enforceSignature(
@@ -227,16 +237,24 @@ export async function enforceSignature(
   meta: GraphMeta,
   id: ProjectId,
   signers?: Record<string, string>,
-): Promise<string | undefined> {
-  if (policy === 'off') return undefined;
+): Promise<{ warning?: string; signer?: string }> {
+  if (policy === 'off') return {};
   try {
-    await checkSigned(dir, meta, id, signers);
+    return { signer: await checkSigned(dir, meta, id, signers) };
   } catch (error) {
     if (policy === 'require' || !(error instanceof SharedgraphError)) throw error;
-    return `${error.code}: ${error.message}`;
+    return { warning: `${error.code}: ${error.message}` };
   }
+}
+
+/**
+ * Notes a signed graph as accepted, so that an older one is refused from now on.
+ *
+ * @param id - The project.
+ * @param meta - Metadata of the accepted graph.
+ */
+export async function noteSigned(id: ProjectId, meta: GraphMeta): Promise<void> {
   const folder = graphDir(id);
   await mkdir(folder, PRIVATE_FOLDER);
   await writeFile(join(folder, SEEN_FILE), JSON.stringify({ builtAt: meta.builtAt }));
-  return undefined;
 }

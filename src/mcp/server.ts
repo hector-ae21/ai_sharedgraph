@@ -4,8 +4,10 @@ import type { ServerOptions } from '../types/index.js';
 import { projectFolder } from './folder.js';
 import { described, runTool, tools } from './tools.js';
 
-const MODERN = '2026-07-28';
-const HANDSHAKE = ['2025-11-25', '2025-06-18'];
+/** The protocol revision answered request by request. */
+export const MODERN = '2026-07-28';
+/** The protocol revisions answered after `initialize`. */
+export const HANDSHAKE = ['2025-11-25', '2025-06-18'];
 const META = 'io.modelcontextprotocol/';
 const MAX_LINE = 1024 * 1024;
 const ROOTS_TIMEOUT_MS = 5000;

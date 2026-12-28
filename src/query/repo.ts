@@ -63,17 +63,26 @@ export class Repository {
     const hex = /^[0-9a-f]{7,64}$/i.test(commit);
     const filters = withoutFilters(root);
     const difference = async (from: string): Promise<string[] | null> => {
-      const options = ['--name-only', '--no-renames', '--no-ext-diff', '--no-textconv', '-z'];
+      const options = [
+        '--raw',
+        '--no-abbrev',
+        '--no-renames',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--ignore-submodules=all',
+        '-z',
+      ];
       const env = await filters;
       const result = await runGit(['diff', ...options, from, '--'], { cwd: root, env });
-      return result.code === 0 ? split(result.stdout) : null;
+      return result.code === 0 ? differing(root, split(result.stdout), env) : null;
     };
     const [listing, count, fromCommit] = await Promise.all([
       paths(root, ['ls-files', '-z', '-t', '--cached', '--others', '--exclude-standard']),
       hex ? runGit(['rev-list', '--count', `${commit}^{commit}..HEAD`, '--'], { cwd: root }) : null,
       hex ? difference(commit) : null,
     ]);
-    const behind = count?.code === 0 ? Number(count.stdout.toString('utf8').trim()) : null;
+    const behind =
+      fromCommit && count?.code === 0 ? Number(count.stdout.toString('utf8').trim()) : null;
     const diff = fromCommit ?? (await difference('HEAD')) ?? [];
     const untracked = listing.filter((entry) => entry.startsWith('? ')).map(withoutTag);
     const repository = new Repository(root, new Set(listing.map(withoutTag)), untracked, {
@@ -210,6 +219,41 @@ export class Repository {
       return null;
     }
   }
+}
+
+/**
+ * The files of a raw diff whose content differs. Git does not refresh the index
+ * here, so it also lists files that were only touched; those are compared by the
+ * id of their content, which needs no object of the repository.
+ */
+async function differing(
+  root: string,
+  entries: string[],
+  env: Record<string, string>,
+): Promise<string[]> {
+  const changed: string[] = [];
+  const touched: { file: string; object: string }[] = [];
+  for (let at = 0; at + 1 < entries.length; at += 2) {
+    const [before = '', after, object = '', now = '', status] = (entries[at] as string)
+      .slice(1)
+      .split(' ');
+    const file = entries[at + 1] as string;
+    const unread =
+      status === 'M' && before === after && before.startsWith('100') && /^0+$/.test(now);
+    if (unread && !/^"|[\r\n]/.test(file)) touched.push({ file, object });
+    else changed.push(file);
+  }
+  if (!touched.length) return changed;
+  const result = await runGit(['hash-object', '--stdin-paths'], {
+    cwd: root,
+    env,
+    input: touched.map(({ file }) => `${file}\n`).join(''),
+  });
+  const objects = result.code === 0 ? result.stdout.toString('utf8').split('\n') : [];
+  return [
+    ...changed,
+    ...touched.filter(({ object }, index) => objects[index] !== object).map(({ file }) => file),
+  ];
 }
 
 async function paths(

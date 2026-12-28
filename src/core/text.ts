@@ -3,16 +3,25 @@ const ESCAPE_SEQUENCE =
 const LINE_BREAKS = /[\t\n\v\f\r\u0085\u2028\u2029]+/g;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
+const INVISIBLE = /[\u00ad\u061c\u180e\u200b\u2060-\u2064\u206a-\u206f\ufeff\u{e0000}-\u{e007f}]/gu;
+const LOOSE_JOINER = /(?<![^\u0000-\u007f])[\u200c\u200d]|[\u200c\u200d](?![^\u0000-\u007f])/g;
+
 /**
  * Makes untrusted text safe to print on one line: removes escape sequences and
- * control characters, including those that reorder text, and turns line breaks
- * and tabs into a space.
+ * control characters, including those that reorder text, and invisible ones,
+ * and turns line breaks and tabs into a space. A zero width joiner or non-joiner
+ * stays between letters outside ASCII, where scripts need it.
  *
  * @param value - The text to clean.
  * @returns The cleaned text.
  */
 export function clean(value: string): string {
-  return value.replace(ESCAPE_SEQUENCE, '').replace(LINE_BREAKS, ' ').replace(CONTROL, '');
+  return value
+    .replace(ESCAPE_SEQUENCE, '')
+    .replace(LINE_BREAKS, ' ')
+    .replace(CONTROL, '')
+    .replace(INVISIBLE, '')
+    .replace(LOOSE_JOINER, '');
 }
 
 /**

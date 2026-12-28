@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after } from 'node:test';
 import type { Terminal } from '../../src/types/index.js';
 
-const root = mkdtempSync(join(tmpdir(), 'sharedgraph-test-'));
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'sharedgraph-test-')));
 let count = 0;
 
 process.env.SHAREDGRAPH_HOME = join(root, 'home');

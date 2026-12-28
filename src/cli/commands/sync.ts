@@ -4,7 +4,8 @@ import type { Command, CommandContext, Store, SyncOutcome } from '../../types/in
 import { usage } from '../args.js';
 import { listed, requireProject, requireStore, shortCommit } from '../shared.js';
 
-const PARALLEL = 2;
+/** Most projects built at once when `--max` is not given. */
+export const PARALLEL = 2;
 
 const WORDS = {
   published: 'published',
@@ -14,9 +15,17 @@ const WORDS = {
   failed: 'failed',
 } as const;
 
-/** The store named by its URL, or the one of the project of the current folder. */
+/**
+ * The store named with `--store` or as an argument, or the one of the project of
+ * the current folder.
+ */
 async function storeOf(context: CommandContext): Promise<Store> {
-  const url = context.args.positionals[0];
+  const option = context.args.values.get('store')?.[0];
+  const positional = context.args.positionals[0];
+  if (option !== undefined && positional !== undefined && option !== positional) {
+    throw usage('--store and the argument name different stores.', 'Give the store once.');
+  }
+  const url = option ?? positional;
   if (url === undefined) return requireStore(await requireProject(context));
   const problem = urlProblem(url);
   if (problem) throw usage(`The store URL ${problem}.`);
@@ -26,13 +35,19 @@ async function storeOf(context: CommandContext): Promise<Store> {
 
 export const sync: Command = {
   name: 'sync',
-  usage: 'sync [store-url] [--only <project>] [--full] [--max <n>] [--yes] [--dry-run]',
+  usage: 'sync [--store <url>] [--project <name>]... [--full] [--max <n>] [--yes] [--dry-run]',
   summary: 'Publish the graph of every listed project whose branch moved',
   options: {
-    only: {
+    store: {
+      type: 'string',
+      value: '<url>',
+      help: 'Store to publish to, instead of the project one',
+    },
+    project: {
       type: 'string',
       multiple: true,
-      value: '<project>',
+      aliases: ['only'],
+      value: '<name>',
       help: 'Look only at this project of the store; may be repeated',
     },
     full: { type: 'boolean', help: 'Publish again also the projects whose branch did not move' },
@@ -41,7 +56,7 @@ export const sync: Command = {
     'dry-run': { type: 'boolean', help: 'Show what would be published and build nothing' },
   },
   positionals: [0, 1],
-  example: 'sharedgraph sync git@github.com:acme/graphs.git',
+  example: 'sharedgraph sync --store git@github.com:acme/graphs.git',
   async run(context) {
     const { args, terminal } = context;
     const parallel = Number(args.values.get('max')?.[0] ?? PARALLEL);
@@ -52,7 +67,7 @@ export const sync: Command = {
     const store = await storeOf(context);
     const { syncStore } = await import('../../sync/store.js');
     const projects = await syncStore(store, {
-      only: args.values.get('only') ?? [],
+      only: args.values.get('project') ?? [],
       full: args.flags.has('full'),
       dryRun,
       parallel,

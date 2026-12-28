@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { cp, lstat, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { SharedgraphError } from '../core/errors.js';
-import { run } from '../core/exec.js';
+import { run, withoutSecrets } from '../core/exec.js';
 import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { clean } from '../core/text.js';
 import type {
@@ -186,9 +186,12 @@ function cacheFolder(): string {
   return join(home(), 'codebase-memory');
 }
 
-/** Variables for the engine: its own are replaced, so that only the private cache is used. */
+/**
+ * Variables for the engine: the secrets of a job are removed, and its own are
+ * replaced, so that only the private cache is used.
+ */
 function environment(): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = {};
+  const env: Record<string, string | undefined> = withoutSecrets();
   for (const name of Object.keys(process.env)) {
     if (/^CBM_/i.test(name)) env[name] = undefined;
   }

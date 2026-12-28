@@ -42,7 +42,7 @@ const UNREACHABLE: Partial<Record<string, string>> = {
  * @param engine - The engine to use instead of the configured ones.
  * @returns One outcome for each project, ordered by name.
  * @throws {@link SharedgraphError} `store.*` and `config.invalid` when the store
- * cannot be read, and `usage.invalid` for a name the store does not list.
+ * cannot be read, and `project.unknown` for a name the store does not list.
  */
 export async function syncStore(
   store: Store,
@@ -52,7 +52,7 @@ export async function syncStore(
   const config = await store.readConfig();
   const unknown = options.only.find((name) => !Object.hasOwn(config.projects, name));
   if (unknown !== undefined) {
-    throw new SharedgraphError('usage.invalid', `The store does not list ${clean(unknown)}.`, {
+    throw new SharedgraphError('project.unknown', `The store does not list ${clean(unknown)}.`, {
       hint: 'Name projects as sharedgraph.yml does.',
     });
   }

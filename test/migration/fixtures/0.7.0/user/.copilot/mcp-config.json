@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "sharedgraph": {
+      "type": "local",
+      "command": "{{NODE:1}}",
+      "args": [
+        "{{BIN:1}}",
+        "mcp"
+      ],
+      "tools": [
+        "*"
+      ]
+    }
+  }
+}

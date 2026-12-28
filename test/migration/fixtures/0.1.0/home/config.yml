@@ -1,0 +1,3 @@
+version: 1
+stores:
+  example.invalid/acme: {{STORE:2}}

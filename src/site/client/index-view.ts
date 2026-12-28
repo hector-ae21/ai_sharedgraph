@@ -24,12 +24,15 @@ const count = (value: number | undefined): string =>
 function nameCell(project: Project): Child[] {
   const name =
     project.data === undefined
-      ? el('span', { class: 'name' }, project.name)
-      : el('a', { class: 'name', href: `#/p/${project.data}` }, project.name);
+      ? el('span', { class: 'name' }, project.project)
+      : el('a', { class: 'name', href: `#/p/${project.data}` }, project.project);
   const url = /^https?:\/\//i.test(project.url ?? '') ? project.url : undefined;
   if (!url) return [name];
   const link = { class: 'repo', href: url, rel: 'noopener noreferrer' };
-  return [name, el('a', { ...link, 'aria-label': `Repository of ${project.name}` }, 'repository')];
+  return [
+    name,
+    el('a', { ...link, 'aria-label': `Repository of ${project.project}` }, 'repository'),
+  ];
 }
 
 function stateCell({ state, problem }: Project): Child[] {
@@ -40,7 +43,7 @@ function stateCell({ state, problem }: Project): Child[] {
 }
 
 const COLUMNS: Column[] = [
-  { id: 'name', title: 'Project', value: (p) => p.name, cell: nameCell },
+  { id: 'name', title: 'Project', value: (p) => p.project, cell: nameCell },
   { id: 'state', title: 'State', value: (p) => p.state, cell: stateCell },
   { id: 'branch', title: 'Branch', value: (p) => p.branch, cell: (p) => [p.branch] },
   {
@@ -58,7 +61,12 @@ const COLUMNS: Column[] = [
     value: (p) => Date.parse(p.builtAt ?? '') || 0,
     cell: (p) => [p.builtAt ? ago(p.builtAt) : '-'],
   },
-  { id: 'engine', title: 'Engine', value: (p) => p.engine ?? '', cell: (p) => [p.engine ?? '-'] },
+  {
+    id: 'engine',
+    title: 'Engine',
+    value: (p) => engineText(p.engine),
+    cell: (p) => [engineText(p.engine) || '-'],
+  },
   { id: 'model', title: 'Model', value: (p) => p.model ?? '', cell: (p) => [p.model ?? '-'] },
   {
     id: 'nodes',
@@ -88,13 +96,15 @@ function arranged(projects: Project[]): Project[] {
   const wanted = foldText(table.filter.trim());
   const column = COLUMNS.find(({ id }) => id === table.column) ?? (COLUMNS[0] as Column);
   const kept = projects.filter((p) =>
-    foldText(`${p.name} ${p.branch} ${p.engine ?? ''} ${STATE_WORDS[p.state]}`).includes(wanted),
+    foldText(`${p.project} ${p.branch} ${engineText(p.engine)} ${STATE_WORDS[p.state]}`).includes(
+      wanted,
+    ),
   );
   return kept.sort((a, b) => {
     const [left, right] = [column.value(a), column.value(b)];
     const order =
       typeof left === 'number' ? left - (right as number) : left.localeCompare(String(right), 'en');
-    return (table.down ? -order : order) || a.name.localeCompare(b.name, 'en');
+    return (table.down ? -order : order) || a.project.localeCompare(b.project, 'en');
   });
 }
 
@@ -180,7 +190,7 @@ function totals(projects: Project[]): HTMLElement {
 
 function groupList(index: SiteIndexData): HTMLElement | null {
   if (!index.groups.length) return null;
-  const byName = new Map(index.projects.map((project) => [project.name, project]));
+  const byName = new Map(index.projects.map((project) => [project.project, project]));
   const items = index.groups.map((group) => {
     const members = group.projects.map((name) => {
       const data = byName.get(name)?.data;

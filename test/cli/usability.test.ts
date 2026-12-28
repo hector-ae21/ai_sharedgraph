@@ -165,3 +165,15 @@ test('one is singular and any other count is plural', () => {
   assert.equal(plural(2, 'graph'), '2 graphs');
   assert.equal(plural(1, 'file was', 'files were'), '1 file was');
 });
+
+test('a dry run of pull fails as pull does', async () => {
+  const url = 'https://example.invalid/acme/unlisted.git';
+  await writeUserConfig({ version: 1, stores: { 'example.invalid/acme': await newStore() } });
+  const root = project(url);
+  for (const argv of [['pull'], ['pull', '--dry-run']]) {
+    const pull = await cli(argv, root);
+    assert.equal(pull.code, 3, pull.out + pull.err);
+    assert.match(pull.err, /^graph\.missing: No graph is published for /);
+  }
+  await writeUserConfig({ version: 1, stores: {} });
+});

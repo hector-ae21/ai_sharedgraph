@@ -3,11 +3,19 @@ export {
   formatStoreConfig,
   MODEL_POLICIES,
   parseStoreConfig,
-  readUserConfig,
-  writeUserConfig,
 } from './core/config.js';
 export { SharedgraphError } from './core/errors.js';
-export { graphDir, home } from './core/paths.js';
-export { currentProject, parseRemote } from './core/project.js';
-export { knownRoots, rememberRoot } from './core/roots.js';
-export type * from './types/index.js';
+export { parseRemote } from './core/project.js';
+export type {
+  ErrorCode,
+  Graph,
+  GraphEdge,
+  GraphFile,
+  GraphMeta,
+  GraphNode,
+  ModelPolicy,
+  ProjectEntry,
+  ProjectId,
+  SignaturePolicy,
+  StoreConfig,
+} from './types/index.js';

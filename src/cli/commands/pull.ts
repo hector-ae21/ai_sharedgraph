@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { noteRefresh } from '../../core/backoff.js';
+import { isProjectName } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
 import { clean, plural } from '../../core/text.js';
 import type {
@@ -16,9 +17,7 @@ import {
   findStore,
   notFoundHint,
   oldAddress,
-  requireEntry,
   requireProject,
-  requireStore,
   shortCommit,
 } from '../shared.js';
 
@@ -66,37 +65,39 @@ function notPublished(project: ProjectContext): SharedgraphError {
   });
 }
 
-/** Fetches the graph of one project and notes how it ended for the background refresh. */
+async function noStore(project: ProjectContext): Promise<SharedgraphError> {
+  const { message } = notPublished(project);
+  return new SharedgraphError('graph.missing', message, { hint: await notFoundHint() });
+}
+
+/**
+ * Fetches the graph of one project. For the background refresh it counts as
+ * failed until it succeeds, so that a run that dies is not started again at once.
+ */
 async function pullOne(
   project: ProjectContext,
   { terminal }: CommandContext,
 ): Promise<CommandResult> {
   const { pullGraph } = await import('../../sync/pull.js');
   const missing = notPublished(project);
-  try {
-    const store = await findStore(project);
-    if (!store) {
-      throw new SharedgraphError('graph.missing', missing.message, { hint: await notFoundHint() });
-    }
-    const graph = await pullGraph(project.id, { store });
-    if (!graph) {
-      const entry = findEntry(await store.readConfig(), project.id);
-      const key = entry && (await store.find(entry.name))?.meta?.project.key;
-      throw key && key !== project.id.key ? oldAddress(key) : missing;
-    }
-    await noteRefresh(project.id.key, true);
-    const { meta, updated, keptBuild = false, warning } = graph;
-    if (warning) terminal.err(`warning: ${clean(warning)}`);
-    const commit = shortCommit(meta.commit);
-    const line = keptBuild
-      ? `Already current: the graph built here of ${commit} is not older than the published one`
-      : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
-    const noted = warning ? { warning } : {};
-    return { data: { dryRun: false, updated, keptBuild, meta, ...noted }, lines: [line] };
-  } catch (error) {
-    await noteRefresh(project.id.key, false);
-    throw error;
+  await noteRefresh(project.id.key, false);
+  const store = await findStore(project);
+  if (!store) throw await noStore(project);
+  const graph = await pullGraph(project.id, { store });
+  if (!graph) {
+    const entry = findEntry(await store.readConfig(), project.id);
+    const key = entry && (await store.find(entry.name))?.meta?.project.key;
+    throw key && key !== project.id.key ? oldAddress(key) : missing;
   }
+  await noteRefresh(project.id.key, true);
+  const { meta, updated, keptBuild = false, warning } = graph;
+  if (warning) terminal.err(`warning: ${clean(warning)}`);
+  const commit = shortCommit(meta.commit);
+  const line = keptBuild
+    ? `Already current: the graph built here of ${commit} is not older than the published one`
+    : `${updated ? 'Fetched' : 'Already have'} the graph of ${commit}`;
+  const noted = warning ? { warning } : {};
+  return { data: { dryRun: false, updated, keptBuild, meta, ...noted }, lines: [line] };
 }
 
 export const pull: Command = {
@@ -121,9 +122,11 @@ export const pull: Command = {
     }
     const project = await requireProject(context, context.args.positionals[0]);
     if (context.args.flags.has('dry-run')) {
-      const store = await requireStore(project);
-      const { name } = await requireEntry(store, project.id);
-      const published = await store.find(name);
+      const store = await findStore(project);
+      if (!store) throw await noStore(project);
+      const entry = findEntry(await store.readConfig(), project.id);
+      const name = entry?.name ?? project.id.name;
+      const published = isProjectName(name) ? await store.find(name) : null;
       if (!published) throw notPublished(project);
       if (!published.meta) {
         throw new SharedgraphError(

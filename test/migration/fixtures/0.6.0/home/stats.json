@@ -1,0 +1,1 @@
+{"version":1,"since":"2026-12-28T05:45:00.302Z","projects":{"example.invalid/acme/app":{"questions":{"callers":1},"last":"2026-12-28T05:45:00.302Z","graph":{"commit":"81eaf42f444cd3fdb33e1a65a28dbfad279c4f80","builtAt":"2026-12-28T05:44:55.686Z","nodes":6,"edges":6,"bytes":294}}}}

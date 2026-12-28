@@ -7,6 +7,75 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
+The first stable version. Stores, graphs, configuration files, agent setups and scheduled jobs of
+every earlier version keep working. [Migrating to 1.0](docs/migrating.md) says what a person may
+have to do.
+
+### Added
+
+- [Compatibility](docs/compatibility.md): what a 1.x version keeps, how formats move and which
+  versions of Node.js, Git and the engines are supported.
+
+### Changed
+
+- Git 2.38 or newer is required. Older Git does not have `safe.bareRepository`, with which
+  Sharedgraph refuses a bare repository it finds inside a folder.
+  `doctor` says when Git is older, and the commands that need it fail with the version found.
+- With `--json`, a failure is also written to standard output as `{ "error": { code, message,
+  hint } }`. Standard error and exit codes are as before; a script that took an empty output for a
+  failure should read the exit code.
+- `--json` answers name a project with the key `project`: in `add`, `remove` and `publish` it
+  was `name`, and in `site` it was `projects[].name`.
+- `site --json` gives `projects[].engine` as `{ id, version }`, as the other answers do, instead
+  of one string.
+- `setup --json` and `uninstall --json` give Claude Code the id `claude`, the value `--agent`
+  takes, instead of `claude-code`.
+- `sync` takes the store with `--store`, as `site` does. The URL as an argument is still
+  accepted; two different values are a usage error.
+- The option of `sync` that picks projects is `--project`, as in `site`. `--only` is still
+  accepted.
+- `sync` and `site` answer a project the store does not list with `project.unknown` and exit
+  code 1, as `remove` and `group add` do, instead of `usage.invalid` and 2. Check for the new
+  code.
+- `pull --dry-run` fails as `pull` does: with `graph.missing` and exit code 3 without a store
+  or a published graph, instead of `store.missing` and 1, and it no longer refuses a project the
+  store does not list when a graph of its name is there.
+- The package exports only what reads and writes a store: `parseStoreConfig`,
+  `formatStoreConfig`, `parseRemote`, `SharedgraphError`, `MODEL_POLICIES`,
+  `DEFAULT_EXCLUDE` and the types they use and of `meta.json` and graphs. `readUserConfig`,
+  `writeUserConfig`, `home`, `graphDir`, `currentProject`, `knownRoots`, `rememberRoot`
+  and the other types are gone; [Migrating](docs/migrating.md) says what to use.
+
+### Security
+
+- Reading a project stays on your computer: it fetches nothing, runs no hook or program of the
+  repository and does not rewrite its index, also in partial clones.
+- `build` in a partial clone that lacks files of the commit fails and says how to fetch them.
+- Under `require`, a copy whose signature was not verified when it was fetched, or whose signer
+  is no longer trusted, is not used until it is pulled again.
+- The signature of a graph is checked before the graph is expanded.
+- A graph with far more values than its size explains, very long source paths or very deep
+  nesting is refused.
+- A store with more than 2000 graph branches, or one that sends more than its branches may hold,
+  is refused.
+- Queries on graphs with tangled type hierarchies end within their time budget.
+- Text from graphs is quoted and bounded where it could read as an answer, and invisible
+  characters are removed.
+- The signing key is an absolute path, or starts with `~/`, and its value is never printed.
+- Engines do not receive the tokens or the signing key of a scheduled job, and the jobs `init --ci`
+  writes unset them once used.
+- `verify --all` reports every graph when one of them is hostile.
+- The home folder stays private when the engine or the Claude Code plugin has written in it.
+- On Windows, the MCP server does not open network folders unless it was started in one.
+- A background refresh that dies counts as failed.
+
+### Fixed
+
+- An `exclude` pattern that starts with `-` reaches graphify as a pattern, not as an option.
+- A build no longer lets graphify update the skill it installed for coding agents.
+
 ## [0.7.0] - 2026-12-28
 
 Stores and graphs of earlier versions stay valid.

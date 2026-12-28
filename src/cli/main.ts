@@ -8,7 +8,7 @@ import { packageVersion } from '../core/version.js';
 import type { Command, OptionSpec, Terminal } from '../types/index.js';
 import { parseArgs, usage } from './args.js';
 import { commands } from './commands/index.js';
-import { errorLines } from './report.js';
+import { errorAnswer, errorLines } from './report.js';
 
 export { packageVersion };
 
@@ -129,14 +129,19 @@ function optionHelp({ options, example }: Command): string[] {
  * @param argv - The arguments after the program name.
  * @param terminal - Where to write and ask; the process by default.
  * @param cwd - The folder the command runs in.
- * @returns The exit code. A hook always gives `0` and writes nothing when it fails.
+ * @returns The exit code. A failure is written to standard error and, with `--json`,
+ * also as data to standard output, except for `mcp`, whose output is the protocol.
+ * A hook always gives `0` and writes nothing when it fails.
  */
 export async function main(
   argv: string[],
   terminal: Terminal = processTerminal(),
   cwd: string = process.cwd(),
 ): Promise<number> {
-  const hook = commandWord(argv) === 'hook';
+  const word = commandWord(argv);
+  const hook = word === 'hook';
+  const end = argv.indexOf('--');
+  const json = word !== 'mcp' && argv.slice(0, end < 0 ? argv.length : end).includes('--json');
   const previous = process.cwd();
   try {
     const global = folderOption(argv, cwd);
@@ -181,6 +186,7 @@ export async function main(
   } catch (error) {
     if (hook) return 0;
     for (const line of errorLines(error)) terminal.err(line);
+    if (json) terminal.out(printable(errorAnswer(error)));
     return exitCodeFor(error);
   } finally {
     if (process.cwd() !== previous) process.chdir(previous);

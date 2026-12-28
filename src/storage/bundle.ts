@@ -28,6 +28,10 @@ export const MAX_FILE_BYTES: Readonly<Record<BundleName, number>> = {
 /** Largest accepted size of the graph once decompressed, in bytes. */
 export const MAX_EXPANDED_BYTES = 256 * 1024 * 1024;
 
+const MAX_VALUES = 6_500_000;
+const SPARE_VALUES = 100_000;
+const VALUES_PER_ITEM = 40;
+
 /** Most package names `meta.json` holds. */
 export const MAX_PACKAGES = 100;
 
@@ -108,11 +112,17 @@ export function parseMeta(content: Buffer): GraphMeta {
  * nodes and edges as the metadata says.
  *
  * @param dir - Folder of the bundle.
+ * @param authenticate - Sees the metadata before any other file is read; when it
+ * throws, nothing else is.
  * @returns The metadata.
  * @throws {@link SharedgraphError} `graph.version` or `graph.corrupt`.
  */
-export async function verifyBundle(dir: string): Promise<GraphMeta> {
+export async function verifyBundle(
+  dir: string,
+  authenticate?: (dir: string, meta: GraphMeta) => Promise<void>,
+): Promise<GraphMeta> {
   const meta = parseMeta(await readFileOf(`${dir}/meta.json`, MAX_FILE_BYTES['meta.json']));
+  await authenticate?.(dir, meta);
   for (const file of meta.files) {
     const content = await readFileOf(`${dir}/${file.path}`, MAX_FILE_BYTES[file.path]);
     if (content.length !== file.bytes || sha256(content) !== file.sha256) {
@@ -216,6 +226,48 @@ async function readFileOf(path: string, limit: number): Promise<Buffer> {
   return content;
 }
 
+/**
+ * Whether a JSON text holds at most as many values as given, counted without
+ * parsing it: each comma and each opening bracket or brace outside a string.
+ */
+function holdsAtMost(text: Buffer, limit: number): boolean {
+  let values = 1;
+  let quoted = false;
+  for (let at = 0; at < text.length; at += 1) {
+    const byte = text[at] as number;
+    if (quoted) {
+      if (byte === 0x5c) at += 1;
+      else if (byte === 0x22) quoted = false;
+    } else if (byte === 0x22) quoted = true;
+    else if (byte === 0x2c || byte === 0x5b || byte === 0x7b) {
+      values += 1;
+      if (values > limit) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Parses the JSON of a graph, refusing before that a text with more values than a
+ * graph of its size holds, which would take much more memory than its bytes.
+ *
+ * @param text - The decompressed graph.
+ * @param counts - Nodes and edges the metadata says it holds, when known.
+ * @returns The parsed value.
+ * @throws {@link SharedgraphError} `graph.corrupt`.
+ */
+export function parseGraphJson(text: Buffer, counts?: GraphMeta['counts']): unknown {
+  const allowed = counts
+    ? Math.min(MAX_VALUES, SPARE_VALUES + VALUES_PER_ITEM * (counts.nodes + counts.edges))
+    : MAX_VALUES;
+  if (!holdsAtMost(text, allowed)) throw corrupt('the graph holds too many values');
+  try {
+    return JSON.parse(text.toString('utf8'));
+  } catch {
+    throw corrupt('graph.json.gz does not hold JSON');
+  }
+}
+
 async function checkGraph(packed: Buffer, counts: GraphMeta['counts']): Promise<void> {
   let text: Buffer;
   try {
@@ -226,12 +278,7 @@ async function checkGraph(packed: Buffer, counts: GraphMeta['counts']): Promise<
       tooLarge ? 'the graph expands beyond the limit' : 'graph.json.gz is not valid gzip',
     );
   }
-  let data: unknown;
-  try {
-    data = JSON.parse(text.toString('utf8'));
-  } catch {
-    throw corrupt('graph.json.gz does not hold JSON');
-  }
+  const data = parseGraphJson(text, counts);
   const nodes = isObject(data) ? data.nodes : null;
   const edges = isObject(data) ? (data.links ?? data.edges) : null;
   if (!hasLength(nodes, counts.nodes) || !hasLength(edges, counts.edges)) {

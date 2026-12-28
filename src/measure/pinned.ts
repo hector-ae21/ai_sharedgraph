@@ -42,9 +42,11 @@ export async function checkout(name: string, pinned: PinnedProject): Promise<Che
   await git(['config', 'core.autocrlf', 'false'], { cwd });
   await git(['remote', 'add', '--', 'origin', pinned.url], { cwd });
   const shallow = await runGit(['fetch', '--quiet', '--depth', '1', 'origin', pinned.commit], {
+    remote: true,
     cwd,
   });
-  if (shallow.code !== 0) await git(['fetch', '--quiet', '--tags', 'origin'], { cwd });
+  if (shallow.code !== 0)
+    await git(['fetch', '--quiet', '--tags', 'origin'], { cwd, remote: true });
   await git(['checkout', '--quiet', '--detach', pinned.commit], { cwd });
   if (!(await at(found.root, pinned))) {
     throw new SharedgraphError('git.failed', `The clone of ${name} is not at its commit.`);

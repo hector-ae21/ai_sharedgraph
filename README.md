@@ -16,7 +16,7 @@ coding agent, without building them again.
 ## Requirements
 
 - Node.js 24 or newer
-- Git
+- Git 2.38 or newer
 - An [engine](#engines), only on the computers that build graphs:
   [graphify](https://pypi.org/project/graphifyy/) by default
 
@@ -88,13 +88,19 @@ branch moved or not.
 
 ```bash
 sharedgraph sync                                   # the store of the current project
-sharedgraph sync git@github.com:acme/graphs.git    # any store
-sharedgraph sync --only app --only web --dry-run
-sharedgraph sync --full --only app                 # after changing how app is built
+sharedgraph sync --store git@github.com:acme/graphs.git  # any store
+sharedgraph sync --project app --project web --dry-run
+sharedgraph sync --full --project app              # after changing how app is built
 sharedgraph remove old-app                         # off the list, graph branch deleted
 ```
 
+`--store` names the store, as in `site`. `sync <store-url>` does the same, and scheduled jobs use
+that form.
+
 A project whose model is `gemini` or `claude` is only built by `sync --yes`.
+
+In a partial clone, queries answer from what the clone holds and fetch nothing. `build` needs
+every file of the commit: `git fetch --refetch --no-filter origin` brings them.
 
 Every build is a full build. The incremental modes of graphify 0.9.134 keep or lose edges
 compared with a full build after files change, so Sharedgraph does not use them.
@@ -202,7 +208,7 @@ repository may be public.
 | `add <repo-url>` | List a project in its store (`--branch`, `--model`, `--exclude`) |
 | `build [path]` | Build the graph of the current commit (`--yes` to allow a model) |
 | `publish [path]` | Publish the graph built on this computer (`--force` over a newer one) |
-| `sync [store-url]` | Publish every project whose branch moved (`--only`, `--full`, `--max`, `--yes`) |
+| `sync` | Publish every project whose branch moved (`--store`, `--project`, `--full`, `--max`, `--yes`) |
 | `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
 | `group list` | List the groups of the store |
 | `group add <group> <project>...` | Put projects in a group, which is made when new |
@@ -233,6 +239,11 @@ output of `mcp` is the protocol, so `--json` changes nothing there. Commands tha
 | 1 | Failed |
 | 2 | Wrong usage |
 | 3 | The graph is outdated or missing |
+
+A failure prints its code and what to do on standard error. With `--json` it is also written to
+standard output as `{ "error": { "code", "message", "hint" } }`. Commands, options, exit codes,
+error codes, `--json` answers and file formats are [stable within a major version](docs/compatibility.md);
+the text output is not.
 
 ## Configuration
 
@@ -394,8 +405,9 @@ signing:
     alice: ssh-ed25519 AAAAC3Nza...
 ```
 
-`SHAREDGRAPH_SIGNING_KEY` names the key instead of `signing.key`. A key with a passphrase has to
-be in the SSH agent. It needs OpenSSH 8.3 or later.
+`SHAREDGRAPH_SIGNING_KEY` names the key instead of `signing.key`. Both take the absolute path of
+a key file, or one that starts with `~/`, never the key itself. A key with a passphrase has to be
+in the SSH agent. It needs OpenSSH 8.3 or later.
 
 Trusted signers are only read from `config.yml`, never from a store: whoever can write a store
 must not choose who is trusted. A store can ask for a policy with `signatures: require` in
@@ -403,8 +415,9 @@ must not choose who is trusted. A store can ask for a policy with `signatures: r
 signatures receives no unsigned graph.
 
 With `require`, `pull` leaves the copy you have when the published graph is not signed by a
-trusted key; with `warn` it takes it and says so. A copy fetched before stays in use. Graphs you
-build yourself are not checked.
+trusted key; with `warn` it takes it and says so. Queries only use a copy whose signature was
+verified when it was fetched, by a signer you still trust: after turning `require` on, run
+`pull`. Graphs you build yourself are not checked.
 
 The signed `meta.json` names its project, so a graph copied to another project is refused. An
 older signed graph that is put back is noticed by the computers that saw a newer one: they refuse
@@ -430,6 +443,9 @@ the secret scan. It exits with 1 on any problem. `--json` gives each one a code:
 The Sharedgraph home folder, with everything in it, is private to your user: mode `0700` on Linux
 and macOS; on Windows an access list for you, the system and administrators, which needs no
 elevation. A `SHAREDGRAPH_HOME` that holds other files is left as it is, and `doctor` says so.
+
+A store may hold 2000 graph branches, a fetch may bring 64 MB for each branch it asks for and 2 GB
+in all, and a graph may expand to 256 MB.
 
 ## Coding agents
 
@@ -555,6 +571,8 @@ Method, raw runs, every table and the limits are in [benchmark](benchmark/README
 
 ## Documentation
 
+- [Compatibility](docs/compatibility.md)
+- [Migrating to 1.0](docs/migrating.md)
 - [Adding an engine](docs/adding-an-engine.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)

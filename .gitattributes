@@ -1,2 +1,4 @@
 * text=auto eol=lf
 schemas/*.json text eol=lf
+
+test/migration/fixtures/** -text

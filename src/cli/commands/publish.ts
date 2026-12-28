@@ -55,7 +55,7 @@ export const publish: Command = {
       const { assertNoSecrets } = await import('../../security/secrets.js');
       await assertNoSecrets(bundle.dir, name, allow);
       return {
-        data: { dryRun: true, store: store.url, name, meta: bundle.meta, current },
+        data: { dryRun: true, store: store.url, project: name, meta: bundle.meta, current },
         lines: [
           `Would publish ${name} at ${commit} to ${store.url}`,
           !current
@@ -75,6 +75,6 @@ export const publish: Command = {
         : result.skipped === 'remote-newer'
           ? `Not published: the store has a newer graph of ${name}`
           : `Published ${name} at ${commit}`;
-    return { data: { dryRun: false, store: store.url, name, ...result }, lines: [line] };
+    return { data: { dryRun: false, store: store.url, project: name, ...result }, lines: [line] };
   },
 };

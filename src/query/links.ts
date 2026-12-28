@@ -22,6 +22,8 @@ const USES = new Set([
   'implements',
   'references',
 ]);
+const MAX_PATH = 1024;
+const MAX_NAME = 200;
 const IMPORTS = new Set(['imports', 'imports_from']);
 const MANIFEST = /(^|\/)(package\.json|composer\.json|pyproject\.toml|Cargo\.toml|go\.mod)$/;
 
@@ -61,7 +63,7 @@ export function crossLinks(
     const line = from?.line ?? lineOf(edge);
     return {
       project: other.project,
-      name: clean(from?.name ?? file.split('/').pop() ?? ''),
+      name: clean(from?.name ?? file.split('/').pop() ?? '').slice(0, MAX_NAME),
       file: clean(from?.file ?? file),
       line: line || 1,
       relation: clean(edge.relation),
@@ -75,6 +77,7 @@ export function crossLinks(
     const target = nodes.get(edge.target);
     if (!target || !isOutside(target)) continue;
     const file = slashed(edge.source_file);
+    if (file.length > MAX_PATH || /\p{Cc}/u.test(file)) continue;
     if (IMPORTS.has(edge.relation) && modules.has(target.label) && !MANIFEST.test(file)) {
       imports.add(clean(file));
     }

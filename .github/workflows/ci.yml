@@ -30,6 +30,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [24, 26]
+        include:
+          - os: macos-latest
+            node: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,14 +67,55 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run coverage
 
+  # The oldest supported Git, compiled from its release tarball. Node.js and the
+  # build tools come from the image; the tests run as an unprivileged user.
+  git-minimum:
+    name: minimum git
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    container:
+      image: node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GIT_VERSION: 2.38.0
+      GIT_SHA256: 923eade26b1814de78d06bda8e0a9f5da8b7c4b304b3f9050ffb464f0310320a
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build Git
+        run: |
+          set -euo pipefail
+          mkdir /tmp/git-build
+          cd /tmp/git-build
+          curl -fsSL -o git.tar.xz "https://mirrors.edge.kernel.org/pub/software/scm/git/git-$GIT_VERSION.tar.xz"
+          echo "$GIT_SHA256  git.tar.xz" | sha256sum -c -
+          tar -xf git.tar.xz
+          cd "git-$GIT_VERSION"
+          make -j"$(nproc)" prefix=/opt/git NO_GETTEXT=1 NO_TCLTK=1 all
+          make prefix=/opt/git NO_GETTEXT=1 NO_TCLTK=1 install
+      - name: Run the tests with it
+        run: |
+          chown -R node:node .
+          runuser -u node -- env HOME=/home/node PATH="/opt/git/bin:$PATH" bash -euo pipefail -c '
+            test "$(git --version)" = "git version $GIT_VERSION"
+            npm ci --ignore-scripts
+            npm run test:unit
+          '
+
   # Single stable name for branch protection to require. Matrix job names
   # change whenever the matrix does, which makes them fragile as a required
-  # check; this one never changes and only succeeds once every matrix entry and
-  # the coverage floor did.
+  # check; this one never changes and only succeeds once every matrix entry, the
+  # coverage floor and the tests with the oldest Git did.
   verify:
     name: CI complete
     if: always() && github.event_name == 'pull_request'
-    needs: [test, coverage]
+    needs: [test, coverage, git-minimum]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -84,6 +128,10 @@ jobs:
           fi
           if [ "${{ needs.coverage.result }}" != "success" ]; then
             echo "::error::The coverage check failed."
+            exit 1
+          fi
+          if [ "${{ needs.git-minimum.result }}" != "success" ]; then
+            echo "::error::The tests with the oldest supported Git failed."
             exit 1
           fi
 

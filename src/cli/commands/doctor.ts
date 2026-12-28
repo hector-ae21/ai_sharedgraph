@@ -1,6 +1,6 @@
 import { buildSettings, readUserConfig } from '../../core/config.js';
 import { SharedgraphError } from '../../core/errors.js';
-import { git } from '../../core/exec.js';
+import { git, outdatedGit } from '../../core/exec.js';
 import { home } from '../../core/paths.js';
 import { keepPrivate } from '../../core/private.js';
 import { currentProject } from '../../core/project.js';
@@ -36,7 +36,12 @@ export const doctor: Command = {
     const warn = (detail: string): Omit<Check, 'name'> => ({ state: 'warn', detail });
 
     await check('node', async () => ok(process.versions.node));
-    await check('git', async () => ok(await git(['--version'])));
+    const outdated = await outdatedGit();
+    await check('git', async () =>
+      outdated
+        ? { state: 'fail', detail: `${outdated.message} ${outdated.hint}` }
+        : ok(await git(['--version'])),
+    );
     await check('home', async () => {
       const state = await keepPrivate();
       if (state === 'private') return ok(`${home()} is private to its user`);
@@ -76,9 +81,10 @@ export const doctor: Command = {
           : `counted only in ${statsFile()}; stats: false in config.yml turns it off`,
       );
     });
-    const project = await currentProject(cwd);
+    const project = outdated ? null : await currentProject(cwd);
     if (!project) {
-      checks.push({ name: 'project', state: 'warn', detail: 'this folder is not a project' });
+      const detail = outdated ? 'not checked until Git is updated' : 'this folder is not a project';
+      checks.push({ name: 'project', state: 'warn', detail });
     } else {
       await rememberRoot(project.id, project.root);
       checks.push({ name: 'project', state: 'ok', detail: project.id.key });

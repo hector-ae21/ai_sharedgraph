@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { SharedgraphError } from '../core/errors.js';
 import { MODEL_POLICIES } from '../core/config.js';
-import { run } from '../core/exec.js';
+import { run, withoutSecrets } from '../core/exec.js';
 import { home } from '../core/paths.js';
 import { clean } from '../core/text.js';
 import type {
@@ -115,7 +115,7 @@ export function createGraphifyEngine(
       }
     };
     const mode = request.model === 'none' ? ['--code-only'] : ['--backend', BACKEND[request.model]];
-    const excludes = request.exclude.flatMap((pattern) => ['--exclude', pattern]);
+    const excludes = request.exclude.map((pattern) => `--exclude=${pattern}`);
     const result = await invoke(
       ['extract', source, ...mode, '--out', output, '--no-gitignore', ...excludes],
       request.model,
@@ -151,12 +151,13 @@ function supported(version: string): boolean {
 }
 
 /**
- * Variables for graphify. Those that configure a model are removed, except the
- * key the policy allows. For `local` the address of Ollama is set to one on this
+ * Variables for graphify, which must not update the skill it installs for coding
+ * agents. The secrets of a job are removed, and those that configure a model, except
+ * the key the policy allows. For `local` the address of Ollama is set to one on this
  * computer and no proxy is used.
  */
 function environment(model: ModelPolicy): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = {};
+  const env: Record<string, string | undefined> = withoutSecrets();
   const allowed = ALLOWED[model];
   for (const name of Object.keys(process.env)) {
     if (MODEL_VARIABLE.test(name) && !allowed?.test(name)) env[name] = undefined;
@@ -167,6 +168,7 @@ function environment(model: ModelPolicy): Record<string, string | undefined> {
     env.NO_PROXY = '*';
   }
   env.GIT_CEILING_DIRECTORIES = home();
+  env.GRAPHIFY_NO_AUTO_REFRESH = '1';
   return env;
 }
 

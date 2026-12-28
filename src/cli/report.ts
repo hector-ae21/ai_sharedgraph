@@ -1,6 +1,6 @@
 import { SharedgraphError } from '../core/errors.js';
 import { clean, redact } from '../core/text.js';
-import type { ErrorCode } from '../types/index.js';
+import type { ErrorAnswer, ErrorCode } from '../types/index.js';
 
 const ISSUES = 'https://github.com/hector-ae21/ai_sharedgraph/issues';
 
@@ -31,22 +31,34 @@ const HINTS: Record<ErrorCode, string> = {
 };
 
 /**
- * A failure as the lines that tell about it: what happened and what to do, with
- * no control characters or credentials.
+ * A failure as data: its code, what happened and what to do, with no control
+ * characters or credentials.
+ *
+ * @param error - The failure.
+ * @returns The answer of `--json`.
+ */
+export function errorAnswer(error: unknown): ErrorAnswer {
+  const one = (text: string): string => redact(clean(text));
+  if (error instanceof SharedgraphError) {
+    const message = one(error.message);
+    return { error: { code: error.code, message, hint: one(error.hint ?? HINTS[error.code]) } };
+  }
+  return {
+    error: {
+      code: 'unexpected',
+      message: one(error instanceof Error ? error.message : String(error)),
+      hint: `If this happens again, report it at ${ISSUES}`,
+    },
+  };
+}
+
+/**
+ * A failure as the lines that tell about it.
  *
  * @param error - The failure.
  * @returns Two lines.
  */
 export function errorLines(error: unknown): string[] {
-  const one = (text: string): string => redact(clean(text));
-  if (error instanceof SharedgraphError) {
-    return [
-      `${error.code}: ${one(error.message)}`,
-      `hint: ${one(error.hint ?? HINTS[error.code])}`,
-    ];
-  }
-  return [
-    `unexpected: ${one(error instanceof Error ? error.message : String(error))}`,
-    `hint: If this happens again, report it at ${ISSUES}`,
-  ];
+  const { code, message, hint } = errorAnswer(error).error;
+  return [`${code}: ${message}`, `hint: ${hint}`];
 }
