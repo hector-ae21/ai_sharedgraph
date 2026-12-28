@@ -52,9 +52,55 @@ test('keys reach graphify only when the policy allows the model', async (t) => {
   assert.equal(gemini.env.ANTHROPIC_API_KEY, undefined);
 });
 
+test('claude gets its key and local stays on this computer', async (t) => {
+  const names = ['ANTHROPIC_API_KEY', 'ANTHROPIC_BASE_URL', 'GEMINI_API_KEY', 'HTTPS_PROXY'];
+  for (const name of names) process.env[name] = 'http://elsewhere.invalid';
+  t.after(() => names.forEach((name) => delete process.env[name]));
+  const extract = async (model: 'claude' | 'local') => {
+    const { calls, engine } = fake();
+    await engine.build(request(model));
+    return calls.find((call) => call.args[0] === 'extract')!;
+  };
+  const claude = await extract('claude');
+  assert.deepEqual(claude.args.slice(2, 4), ['--backend', 'claude']);
+  assert.ok(claude.env.ANTHROPIC_API_KEY);
+  assert.equal(claude.env.ANTHROPIC_BASE_URL, undefined);
+  assert.equal(claude.env.GEMINI_API_KEY, undefined);
+  const local = await extract('local');
+  assert.deepEqual(local.args.slice(2, 4), ['--backend', 'ollama']);
+  assert.equal(local.env.OLLAMA_BASE_URL, 'http://localhost:11434/v1');
+  assert.equal(local.env.ANTHROPIC_API_KEY, undefined);
+  assert.equal(local.env.HTTPS_PROXY, undefined);
+  assert.equal(local.env.NO_PROXY, '*');
+});
+
+test('local is refused when Ollama would not be on this computer', async (t) => {
+  const names = ['OLLAMA_BASE_URL', 'OLLAMA_HOST', 'OLLAMA_MODEL'];
+  t.after(() => names.forEach((name) => delete process.env[name]));
+  const address = async (variables: Record<string, string>): Promise<string | undefined> => {
+    for (const name of names) delete process.env[name];
+    Object.assign(process.env, variables);
+    const { calls, engine } = fake();
+    await engine.build(request('local'));
+    return calls.find((call) => call.args[0] === 'extract')!.env.OLLAMA_BASE_URL;
+  };
+  assert.equal(await address({ OLLAMA_HOST: '0.0.0.0' }), 'http://127.0.0.1:11434/v1');
+  assert.equal(await address({ OLLAMA_HOST: ':8080' }), 'http://localhost:8080/v1');
+  assert.equal(await address({ OLLAMA_BASE_URL: 'http://[::1]:1/v1' }), 'http://[::1]:1/v1');
+  const elsewhere: Record<string, string>[] = [
+    { OLLAMA_BASE_URL: 'http://10.0.0.2:11434/v1' },
+    { OLLAMA_BASE_URL: 'http://127.evil.invalid/v1' },
+    { OLLAMA_HOST: 'models.invalid' },
+    { OLLAMA_MODEL: 'gpt-oss:120b-cloud' },
+  ];
+  for (const variables of elsewhere) {
+    await assert.rejects(address(variables), { code: 'model.denied' });
+  }
+});
+
 test('other models and versions are refused', async () => {
-  await assert.rejects(fake().engine.build(request('claude')), { code: 'model.denied' });
-  await assert.rejects(fake().engine.build(request('local')), { code: 'model.denied' });
+  await assert.rejects(fake().engine.build(request('openai')), { code: 'model.denied' });
+  await assert.rejects(fake().engine.build(request('claude-cli')), { code: 'model.denied' });
   for (const version of ['0.9.133', '0.10.0', '1.9.134']) {
     await assert.rejects(fake(version).engine.build(request('none')), {
       code: 'engine.unsupported',

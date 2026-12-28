@@ -38,14 +38,14 @@ test('a path too long for Git says to shorten the home folder', async () => {
 });
 
 test('only the model policies that work are accepted', () => {
-  for (const model of ['local', 'claude']) {
+  for (const model of ['openai', 'claude-cli']) {
     const text = `version: 1
 defaults: { engine: graphify, model: ${model}, exclude: [] }
 projects: {}
 `;
     assert.throws(() => parseStoreConfig(text), {
       code: 'config.invalid',
-      message: /model must be one of none, gemini/,
+      message: /model must be one of none, local, gemini, claude/,
     });
   }
 });

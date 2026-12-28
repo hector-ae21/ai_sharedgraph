@@ -2,7 +2,7 @@ import { urlProblem } from '../../core/config.js';
 import { clean, plural } from '../../core/text.js';
 import type { Command, CommandContext, Store, SyncOutcome } from '../../types/index.js';
 import { usage } from '../args.js';
-import { requireProject, requireStore, shortCommit } from '../shared.js';
+import { listed, requireProject, requireStore, shortCommit } from '../shared.js';
 
 const PARALLEL = 2;
 
@@ -61,6 +61,13 @@ export const sync: Command = {
     const lines = projects.map(({ project, state, commit, error }) =>
       `${WORDS[state]} ${project} ${error ?? shortCommit(commit ?? '')}`.trimEnd(),
     );
+    for (const { project, sends } of projects) {
+      if (!sends) continue;
+      const size = `${plural(sends.files.length, 'file')} (${plural(sends.bytes, 'byte')}), before exclude patterns`;
+      terminal.err(
+        `${project}: the ${sends.model} model may receive ${size}: ${listed(sends.files)}`,
+      );
+    }
     for (const { project, warnings } of projects) {
       for (const warning of warnings ?? []) {
         terminal.err(`warning: ${project}: ${clean(warning)}`);

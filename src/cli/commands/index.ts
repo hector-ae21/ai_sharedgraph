@@ -12,6 +12,7 @@ import { callees, callers, path } from './query.js';
 import { setup } from './setup.js';
 import { status } from './status.js';
 import { uninstall } from './uninstall.js';
+import { verify } from './verify.js';
 import { measure } from './measure.js';
 
 /** Every command, in the order of the help. */
@@ -25,6 +26,7 @@ export const commands: readonly Command[] = [
   sync,
   pull,
   status,
+  verify,
   doctor,
   callers,
   callees,

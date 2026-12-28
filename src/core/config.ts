@@ -2,13 +2,38 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { parse, stringify } from 'yaml';
-import type { ModelPolicy, ProjectEntry, StoreConfig, UserConfig } from '../types/index.js';
+import type {
+  ModelPolicy,
+  ProjectEntry,
+  SignaturePolicy,
+  SigningConfig,
+  StoreConfig,
+  UserConfig,
+} from '../types/index.js';
 import { SharedgraphError } from './errors.js';
 import { PRIVATE_FOLDER, home } from './paths.js';
 import { clean } from './text.js';
 
 /** Model policies, from the most to the least private. */
-export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'gemini'];
+export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'local', 'gemini', 'claude'];
+
+/** Signature policies, from the loosest to the strictest. */
+export const SIGNATURE_POLICIES: readonly SignaturePolicy[] = ['off', 'warn', 'require'];
+
+const FINGERPRINT = /^sg1-[0-9a-f]{32}$/;
+const SIGNER = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/;
+const PUBLIC_KEY =
+  /^((?:ssh-(?:ed25519|rsa)|ecdsa-sha2-nistp(?:256|384|521)|sk-(?:ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com) [A-Za-z0-9+/]+={0,2})(?: [^\r\n]*)?$/;
+
+/**
+ * Whether a model policy sends the files of a project out of this computer.
+ *
+ * @param model - The policy.
+ * @returns Whether it needs the agreement of the user.
+ */
+export function sendsOutside(model: ModelPolicy): boolean {
+  return model === 'gemini' || model === 'claude';
+}
 
 /** Files a new store leaves out of every graph. */
 export const DEFAULT_EXCLUDE: readonly string[] = [
@@ -88,7 +113,13 @@ export function urlProblem(url: string): string | null {
  */
 export function parseStoreConfig(text: string): StoreConfig {
   const file = 'sharedgraph.yml';
-  const root = mapping(document(text, file), file, ['version', 'defaults', 'projects']);
+  const root = mapping(document(text, file), file, [
+    'version',
+    'defaults',
+    'projects',
+    'signatures',
+    'allow',
+  ]);
   if (root.version !== 1) throw wrong(file, 'version must be 1');
   const defaults = mapping(root.defaults ?? {}, `${file}: defaults`, [
     'engine',
@@ -108,7 +139,7 @@ export function parseStoreConfig(text: string): StoreConfig {
     seen.add(name.toLowerCase());
     projects[name] = entry(value, at);
   }
-  return {
+  const config: StoreConfig = {
     version: 1,
     defaults: {
       engine: defaults.engine === undefined ? 'graphify' : engine(defaults.engine, file),
@@ -118,6 +149,9 @@ export function parseStoreConfig(text: string): StoreConfig {
     },
     projects,
   };
+  if (root.signatures !== undefined) config.signatures = policy(root.signatures, file);
+  if (root.allow !== undefined) config.allow = fingerprints(root.allow, `${file}: allow`);
+  return config;
 }
 
 /**
@@ -171,7 +205,7 @@ export async function writeUserConfig(config: UserConfig): Promise<void> {
 }
 
 function userConfig(value: unknown, file: string): UserConfig {
-  const root = mapping(value, file, ['version', 'stores', 'engines']);
+  const root = mapping(value, file, ['version', 'stores', 'engines', 'signing']);
   if (root.version !== 1) throw wrong(file, 'version must be 1');
   const stores: Record<string, string> = {};
   for (const [name, url] of Object.entries(mapping(root.stores ?? {}, `${file}: stores`, null))) {
@@ -179,7 +213,9 @@ function userConfig(value: unknown, file: string): UserConfig {
     if (!/^[^/\s]+(?:\/[^/\s]+)+$/.test(name)) throw wrong(at, 'the key must be host/owner');
     stores[name.toLowerCase()] = address(url, at);
   }
-  if (root.engines === undefined) return { version: 1, stores };
+  const config: UserConfig = { version: 1, stores };
+  if (root.signing !== undefined) config.signing = signing(root.signing, `${file}: signing`);
+  if (root.engines === undefined) return config;
   const engines: Record<string, string> = {};
   for (const [id, command] of Object.entries(mapping(root.engines, `${file}: engines`, null))) {
     if (typeof command !== 'string' || !isAbsolute(command)) {
@@ -187,7 +223,58 @@ function userConfig(value: unknown, file: string): UserConfig {
     }
     engines[engine(id, file)] = command;
   }
-  return { version: 1, stores, engines };
+  return { ...config, engines };
+}
+
+function signing(value: unknown, at: string): SigningConfig {
+  const source = mapping(value, at, ['key', 'policy', 'policies', 'signers']);
+  const result: SigningConfig = {};
+  if (source.key !== undefined) {
+    if (typeof source.key !== 'string' || !isAbsolute(source.key)) {
+      throw wrong(`${at}.key`, 'must be the absolute path of an SSH key');
+    }
+    result.key = source.key;
+  }
+  if (source.policy !== undefined) result.policy = policy(source.policy, at);
+  if (source.policies !== undefined) {
+    result.policies = {};
+    for (const [owner, chosen] of Object.entries(
+      mapping(source.policies, `${at}.policies`, null),
+    )) {
+      const key = `${at}.policies.${clean(owner)}`;
+      if (!/^[^/\s]+(?:\/[^/\s]+)+$/.test(owner)) throw wrong(key, 'the key must be host/owner');
+      result.policies[owner.toLowerCase()] = policy(chosen, key);
+    }
+  }
+  if (source.signers !== undefined) {
+    result.signers = {};
+    for (const [name, key] of Object.entries(mapping(source.signers, `${at}.signers`, null))) {
+      const where = `${at}.signers.${clean(name)}`;
+      if (!SIGNER.test(name)) {
+        throw wrong(where, 'a signer name holds letters, digits, ".", "_", "@" and "-"');
+      }
+      const found = typeof key === 'string' ? PUBLIC_KEY.exec(key.trim())?.[1] : undefined;
+      if (!found) throw wrong(where, 'must be an SSH public key');
+      result.signers[name] = found;
+    }
+  }
+  return result;
+}
+
+function policy(value: unknown, at: string): SignaturePolicy {
+  const found = SIGNATURE_POLICIES.find((known) => known === value);
+  if (!found) {
+    throw wrong(at, `signature policy must be one of ${SIGNATURE_POLICIES.join(', ')}`);
+  }
+  return found;
+}
+
+function fingerprints(value: unknown, at: string): string[] {
+  const valid =
+    Array.isArray(value) &&
+    value.every((item) => typeof item === 'string' && FINGERPRINT.test(item));
+  if (!valid) throw wrong(at, 'must be a list of fingerprints as verify prints them');
+  return value as string[];
 }
 
 /**

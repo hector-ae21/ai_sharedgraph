@@ -11,6 +11,7 @@ import {
 } from '../../src/core/config.js';
 import { home } from '../../src/core/paths.js';
 import '../support/sandbox.js';
+import type { SigningConfig } from '../../src/types/index.js';
 
 const STORE = `version: 1
 defaults: { engine: graphify, model: none, exclude: ['*.svg'] }
@@ -84,5 +85,38 @@ test('an invalid user configuration is refused', async () => {
   for (const text of ['version: 1\nstores: {nope: x}', 'version: 1\nengines: {graphify: 3}']) {
     writeFileSync(join(home(), 'config.yml'), text);
     await assert.rejects(readUserConfig(), { code: 'config.invalid' });
+  }
+});
+
+test('signature settings and allowed fingerprints are read and checked', async () => {
+  const fingerprint = `sg1-${'a'.repeat(32)}`;
+  const store = parseStoreConfig(
+    `version: 1\nsignatures: require\nallow: [${fingerprint}]\nprojects: {}\n`,
+  );
+  assert.equal(store.signatures, 'require');
+  assert.deepEqual(store.allow, [fingerprint]);
+  for (const text of ['signatures: maybe', 'allow: [password]', 'signers: {}']) {
+    assert.throws(() => parseStoreConfig(`version: 1\n${text}\n`), { code: 'config.invalid' });
+  }
+  const signing = {
+    policy: 'warn' as const,
+    policies: { 'GitHub.com/Acme': 'require' as const },
+    signers: { alice: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5 alice@laptop' },
+  };
+  await writeUserConfig({ version: 1, stores: {}, signing });
+  assert.deepEqual((await readUserConfig()).signing, {
+    policy: 'warn',
+    policies: { 'github.com/acme': 'require' },
+    signers: { alice: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5' },
+  });
+  const invalidSettings: SigningConfig[] = [
+    { key: 'relative/key' },
+    { signers: { '*': 'ssh-ed25519 AAAA' } },
+    { signers: { bob: 'ssh-ed25519 AAAA\nmallory ssh-ed25519 BBBB' } },
+  ];
+  for (const invalid of invalidSettings) {
+    await assert.rejects(writeUserConfig({ version: 1, stores: {}, signing: invalid }), {
+      code: 'config.invalid',
+    });
   }
 });

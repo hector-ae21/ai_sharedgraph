@@ -1,3 +1,5 @@
+import type { ModelPolicy } from './config.js';
+
 /** What `sync` did with one project of a store. */
 export interface SyncOutcome {
   /** Name of the project in the store. */
@@ -15,6 +17,18 @@ export interface SyncOutcome {
   warnings?: string[];
   /** Why it failed, as `code: message`. */
   error?: string;
+  /** What a model outside this computer receives, or would. */
+  sends?: ModelInput;
+}
+
+/** The files a model outside this computer may receive. */
+export interface ModelInput {
+  /** The model policy. */
+  model: ModelPolicy;
+  /** Committed files, before exclude patterns. */
+  files: string[];
+  /** Their size. */
+  bytes: number;
 }
 
 /** How `sync` runs. */

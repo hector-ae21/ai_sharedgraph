@@ -7,6 +7,28 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+A store that uses `signatures`, `allow`, signed graphs or the models `local` and `claude` needs
+Sharedgraph 0.3.0 on every computer that reads it. Run `init --ci` again to update a scheduled job.
+
+### Added
+
+- `verify`, which checks the format, checksums, counts, signature and secrets of published graphs.
+- A secret scan before `publish` and `sync`, with `allow` in `sharedgraph.yml` for false alarms.
+- Signatures of graphs with SSH keys: `signing` in `config.yml`, `signatures` in
+  `sharedgraph.yml`, and detection of graphs copied to another project or put back.
+- The model policies `local` (Ollama on the same computer) and `claude`.
+
+### Changed
+
+- `build` and `sync` list the files a model outside the computer may receive.
+- The scheduled job signs the graphs when it is given a signing key.
+
+### Security
+
+- The Sharedgraph home folder is made private to its user, on Windows too.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

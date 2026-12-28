@@ -48,7 +48,9 @@ async function queryContext(
     const store = await findStore(project);
     if (store) {
       const { pullGraph } = await import('../../sync/pull.js');
-      found = await pullGraph(project.id, { store });
+      const pulled = await pullGraph(project.id, { store });
+      if (pulled?.warning) context.terminal.err(`warning: ${clean(pulled.warning)}`);
+      found = pulled;
     } else {
       hint = await notFoundHint();
     }

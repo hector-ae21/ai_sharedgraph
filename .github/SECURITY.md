@@ -26,6 +26,10 @@ These are the promises that matter most. A way to break one is a vulnerability:
   default, `none`, keeps the analysis on your computer.
 - There is no telemetry.
 - Credentials in a remote URL are never saved or printed.
+- A graph that holds a private key or a token of a known format is not published, and no message
+  holds the value of a secret.
+- Under the signature policy `require`, no published graph is used without a signature of a key
+  that the user trusts.
 - A graph fetched from a store cannot write outside its own folder, and its text cannot change
   what the terminal shows.
 

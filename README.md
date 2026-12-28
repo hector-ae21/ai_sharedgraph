@@ -8,6 +8,8 @@ coding agent, without building them again.
 
 - **Nothing is written inside your projects.** No files, hooks or Git configuration.
 - **Nothing is sent to a model unless the project allows it.** The default is local analysis.
+- **Graphs are checked before they are shared.** A graph that holds what looks like a secret is
+  not published, and graphs can be signed.
 - **No telemetry.** Sharedgraph talks to your Git remotes and nothing else.
 
 ## Requirements
@@ -87,7 +89,7 @@ sharedgraph sync --full --only app                 # after changing how app is b
 sharedgraph remove old-app                         # off the list, graph branch deleted
 ```
 
-A project with `model: gemini` is only built by `sync --yes`.
+A project whose model is `gemini` or `claude` is only built by `sync --yes`.
 
 Every build is a full build. The incremental modes of graphify 0.9.134 keep or lose edges
 compared with a full build after files change, so Sharedgraph does not use them.
@@ -110,6 +112,7 @@ The job holds no token, only the names of the variables that do:
 | --- | --- | --- |
 | `SHAREDGRAPH_READ_TOKEN` | Reads the private projects | Repository secret or CI/CD variable |
 | `SHAREDGRAPH_STORE_TOKEN` | Writes to the store (GitLab only) | CI/CD variable |
+| `SHAREDGRAPH_SIGNING_KEY` | Signs the graphs, when set | Repository secret, or CI/CD variable of type File |
 
 GitHub and Gitea write to the store with the token of the run. To read other private
 repositories, give `SHAREDGRAPH_READ_TOKEN` a token that can only read the contents of those
@@ -134,6 +137,7 @@ GitLab, also create a pipeline schedule under Build > Pipeline schedules.
 | `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
 | `pull [path]` | Fetch the published graph (`--under <folder>` for all projects below it) |
 | `status` | Say which graph this project has and how old it is |
+| `verify [path]` | Check a published graph, or every one of the store (`--all`) |
 | `doctor` | Check what Sharedgraph needs |
 | `callers <name[@file]>` | Who calls a function (`--deep`, `--tests`, `--limit`, `--within`) |
 | `calls <name[@file]>` | What a function calls (`--deep`, `--tests`, `--limit`, `--within`) |
@@ -169,8 +173,7 @@ projects:
     branch: main
 ```
 
-`model` is `none` or `gemini`. With `gemini`, `build`
-shows what would be sent and asks before it sends it.
+`model` says which model may read the files of a project. See [Models](#models).
 
 Each computer keeps its own data in `~/.sharedgraph`, or in `SHAREDGRAPH_HOME`. The store of a
 project is the repository `graphs` of its owner, looked up from its group to the top group.
@@ -186,6 +189,102 @@ engines:
 
 The path of an engine must be absolute. Do not put passwords or tokens in a URL: use a Git
 credential helper or SSH.
+
+## Models
+
+graphify reads code on the computer that builds. A model, when the project names one, reads the
+documents, papers and images of the project.
+
+| `model` | Who reads the files | Needs |
+| --- | --- | --- |
+| `none` (default) | Nobody: only code is analyzed | Nothing |
+| `local` | A model served by [Ollama](https://ollama.com) on the same computer | `graphifyy[ollama]`, and `OLLAMA_MODEL` to choose the model |
+| `gemini` | Google Gemini | `graphifyy[gemini]`, `GEMINI_API_KEY` |
+| `claude` | Anthropic Claude | `graphifyy[anthropic]`, `ANTHROPIC_API_KEY` |
+
+`gemini` and `claude` send content out of the computer, and may cost money. `build` and `sync`
+list the committed files that may be sent, before the exclude patterns, and send nothing without
+`--yes` (`build` also asks when a person is there). This holds in CI too: the scheduled job does
+not pass `--yes`, so it does not build those projects.
+
+`local` is refused when `OLLAMA_BASE_URL` or `OLLAMA_HOST` points to another computer, or when
+`OLLAMA_MODEL` names a model that Ollama runs in its cloud. A model an engine cannot use is
+refused by name.
+
+## Security
+
+### Secrets
+
+`publish` and `sync` read the graph and its report before sharing them. They look for private
+keys, the keys and tokens of common services, passwords in URLs, and random-looking values given
+to names such as `password`, `token` or `secret`. A graph with a finding is not published, also
+with `--force`. The message names the file and the kind, never the value.
+
+Private keys and known tokens cannot be allowed: remove them from the project and revoke them.
+A false alarm of the other kinds is allowed by its fingerprint in `sharedgraph.yml`:
+
+```yaml
+allow:
+  - sg1-0123456789abcdef0123456789abcdef
+```
+
+The fingerprint is made of the place (project, file, kind, name and the text around the value)
+and of nothing of the value, so it cannot be used to guess it. It also means that a new value in
+the same place stays allowed. The scan is a safety net, not a proof that a graph holds no secret.
+
+### Signatures
+
+A signature says who published a graph. It is made with `ssh-keygen` over `meta.json`, which
+holds the project, the commit and the checksum of every file. In `config.yml`:
+
+```yaml
+version: 1
+stores: {}
+signing:
+  key: /home/me/.ssh/id_ed25519      # signs what this computer publishes
+  policy: require                    # off (default), warn or require
+  policies:
+    github.com/acme: warn            # for the projects of one owner
+  signers:                           # the keys you trust
+    alice: ssh-ed25519 AAAAC3Nza...
+```
+
+`SHAREDGRAPH_SIGNING_KEY` names the key instead of `signing.key`. A key with a passphrase has to
+be in the SSH agent. It needs OpenSSH 8.3 or later.
+
+Trusted signers are only read from `config.yml`, never from a store: whoever can write a store
+must not choose who is trusted. A store can ask for a policy with `signatures: require` in
+`sharedgraph.yml`; the stricter of its policy and yours applies, and a store that requires
+signatures receives no unsigned graph.
+
+With `require`, `pull` leaves the copy you have when the published graph is not signed by a
+trusted key; with `warn` it takes it and says so. A copy fetched before stays in use. Graphs you
+build yourself are not checked.
+
+The signed `meta.json` names its project, so a graph copied to another project is refused. An
+older signed graph that is put back is noticed by the computers that saw a newer one: they refuse
+a graph built before the newest they accepted. A computer that never saw it cannot tell. To accept
+an older graph on purpose, publish a new build, or delete `signed.json` in the folder of the
+project under `graphs` in the Sharedgraph home.
+
+### Checking a store
+
+```bash
+sharedgraph verify           # the graph of the current project
+sharedgraph verify --all     # every graph of its store
+```
+
+`verify` checks format, checksums, counts, the project each graph belongs to, its signature and
+the secret scan. It exits with 1 on any problem. `--json` gives each one a code: `graph.format`,
+`graph.checksum`, `graph.counts`, `graph.version`, `graph.project`, `signature.missing`,
+`signature.invalid`, `signature.untrusted`, `signature.replayed`, `signature.unavailable` or
+`secrets.found`.
+
+### Files on your computer
+
+The Sharedgraph home folder, with everything in it, is private to your user: mode `0700` on Linux
+and macOS; on Windows an access list for you, the system and administrators, which needs no
+elevation. A `SHAREDGRAPH_HOME` that holds other files is left as it is, and `doctor` says so.
 
 ## Claude Code
 

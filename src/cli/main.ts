@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { exitCodeFor, SharedgraphError } from '../core/errors.js';
+import { keepPrivate } from '../core/private.js';
 import { withSnapshot } from '../core/snapshot.js';
 import { clean, redact } from '../core/text.js';
 import { packageVersion } from '../core/version.js';
@@ -21,6 +22,12 @@ const HINTS: Record<ErrorCode, string> = {
   'graph.missing': 'Build and publish one, or search the text of the project.',
   'graph.corrupt': 'Publish the graph again, or delete the local copy and pull.',
   'graph.version': 'Update Sharedgraph.',
+  'secrets.found': 'Remove the secrets from the project and publish again.',
+  'signature.missing': 'Publish the graph again with a signing key.',
+  'signature.invalid': 'Do not use the graph; publish it again.',
+  'signature.untrusted': 'Add the signer to signing.signers in config.yml, if you trust it.',
+  'signature.replayed': 'Publish a new build of the graph.',
+  'signature.unavailable': 'Check that ssh-keygen and the key work.',
   'engine.missing': 'Install the engine, or set its path under engines in config.yml.',
   'engine.unsupported': 'Install a supported version of the engine.',
   'engine.failed': 'Run sharedgraph doctor and read the message above.',
@@ -202,7 +209,9 @@ export async function main(
     if (args.positionals.length < least || args.positionals.length > most) {
       throw usage(`Wrong number of arguments.`, `Usage: sharedgraph ${command.usage}`);
     }
+    await keepPrivate();
     const result = await withSnapshot(() => command.run({ args, cwd, terminal }));
+    await keepPrivate();
     if (args.flags.has('json')) terminal.out(printable(result.data));
     else for (const line of result.lines) terminal.out(clean(line));
     return result.exitCode ?? 0;

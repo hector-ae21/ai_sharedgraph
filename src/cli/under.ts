@@ -110,7 +110,8 @@ export async function pullUnder(under: string, dryRun: boolean): Promise<PullOut
       if (!graph) return { ...base, state: 'no-graph' };
       const state = graph.updated ? 'updated' : 'current';
       const built = graph.keptBuild ? { builtHere: true as const } : {};
-      return { ...base, state, commit: graph.meta.commit, ...built };
+      const warned = graph.warning ? { warning: graph.warning } : {};
+      return { ...base, state, commit: graph.meta.commit, ...built, ...warned };
     } catch (error) {
       if (error instanceof SharedgraphError && error.code === 'graph.missing') {
         return { ...base, state: 'no-graph' };
