@@ -6,6 +6,12 @@ import { test } from 'node:test';
 import { keepPrivate } from '../../src/core/private.js';
 import { folder } from '../support/sandbox.js';
 
+/** The permissions of a folder, as the system writes them. */
+function permissions(path: string): string {
+  if (process.platform !== 'win32') return String(statSync(path).mode);
+  return execFileSync('icacls', [path], { encoding: 'utf8' });
+}
+
 function at(path: string): void {
   process.env.SHAREDGRAPH_HOME = path;
 }
@@ -39,6 +45,7 @@ test('a folder that holds other things keeps its permissions', async () => {
   writeFileSync(join(home, 'mine.txt'), '');
   chmodSync(home, 0o755);
   at(home);
+  const before = permissions(home);
   assert.equal(await keepPrivate(), 'shared');
-  assert.equal(open(home), true);
+  assert.equal(permissions(home), before);
 });
