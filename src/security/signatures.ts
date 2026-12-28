@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import { SIGNATURE_POLICIES } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { run } from '../core/exec.js';
 import { readBounded } from '../core/files.js';
-import { PRIVATE_FOLDER, graphDir, home } from '../core/paths.js';
+import { PRIVATE_FOLDER, graphDir, home, keyPath } from '../core/paths.js';
 import { clean, redact } from '../core/text.js';
 import { MAX_FILE_BYTES, SIGNATURE_FILE } from '../storage/bundle.js';
 import type {
@@ -82,10 +81,10 @@ async function sshKeygen(args: string[], input: Buffer): Promise<RunResult> {
  * @throws {@link SharedgraphError} `signature.unavailable`.
  */
 export async function signMeta(meta: Buffer, key: string): Promise<Buffer> {
-  const path = /^~[\\/]/.test(key) ? join(homedir(), key.slice(2)) : key;
-  if (!isAbsolute(path) || /[\r\n]/.test(path)) {
+  const path = keyPath(key);
+  if (path === undefined) {
     throw new SharedgraphError('signature.unavailable', 'The signing key is not a path.', {
-      hint: 'SHAREDGRAPH_SIGNING_KEY and signing.key take the absolute path of a key file.',
+      hint: 'SHAREDGRAPH_SIGNING_KEY and signing.key take the absolute path of a key file, or one that starts with ~/.',
     });
   }
   const result = await sshKeygen(['-Y', 'sign', '-f', path, '-n', NAMESPACE], meta);

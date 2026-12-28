@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import type { ProjectId } from '../types/index.js';
 import { SharedgraphError } from './errors.js';
 
@@ -23,6 +23,19 @@ export function safeSegment(value: string): string {
   if (segment.length <= MAX_SEGMENT) return segment;
   const digest = createHash('sha256').update(value.toLowerCase()).digest('hex').slice(0, 16);
   return `${segment.slice(0, MAX_SEGMENT - digest.length - 1)}~${digest}`;
+}
+
+/**
+ * The file a configured key names. A value that starts with `~/` or `~\` is in
+ * the home folder of the user.
+ *
+ * @param value - The configured value.
+ * @returns An absolute path, or `undefined` when the value is another relative
+ * path or holds a line break.
+ */
+export function keyPath(value: string): string | undefined {
+  const path = /^~[\\/]/.test(value) ? join(homedir(), value.slice(2)) : value;
+  return isAbsolute(path) && !/[\r\n]/.test(path) ? path : undefined;
 }
 
 /** How folders of Sharedgraph are made: with their parents, for their user only. */

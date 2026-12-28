@@ -120,3 +120,17 @@ test('signature settings and allowed fingerprints are read and checked', async (
     });
   }
 });
+
+test('the signing key is an absolute path or one in the home folder', async () => {
+  for (const key of ['~/.ssh/id_ed25519', '~\\.ssh\\id_ed25519']) {
+    await writeUserConfig({ version: 1, stores: {}, signing: { key } });
+    assert.equal((await readUserConfig()).signing?.key, key);
+  }
+  for (const key of ['~user/key', '~', 'key', './key', '~/key\nother', `${home()}/key\n`]) {
+    await assert.rejects(writeUserConfig({ version: 1, stores: {}, signing: { key } }), {
+      code: 'config.invalid',
+      message:
+        /signing\.key: must be an absolute path, or one that starts with ~\/, of an SSH key$/,
+    });
+  }
+});

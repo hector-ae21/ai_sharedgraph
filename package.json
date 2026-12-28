@@ -1,6 +1,6 @@
 {
   "name": "sharedgraph",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Build code graphs once, share them through Git and query them from your coding agent",
   "keywords": [
     "code-graph",
