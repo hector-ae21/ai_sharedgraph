@@ -28,7 +28,7 @@ path of your project:
         "run", "-i", "--rm",
         "-v", "/home/ada/app:/work:ro",
         "-v", "sharedgraph:/home/node/.sharedgraph",
-        "ghcr.io/hector-ae21/sharedgraph:1.3.0",
+        "ghcr.io/hector-ae21/sharedgraph:1.3.1",
         "mcp"
       ]
     }

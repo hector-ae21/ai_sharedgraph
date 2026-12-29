@@ -67,7 +67,7 @@ un almacén sin `layout`, es la rama `graph/<project>`. Consulta la
 }
 ```
 
-La carpeta [schemas](https://github.com/hector-ae21/ai_sharedgraph/tree/v1.3.0/schemas) contiene
+La carpeta [schemas](https://github.com/hector-ae21/ai_sharedgraph/tree/v1.3.1/schemas) contiene
 un JSON Schema. Un grafo con un `formatVersion` mayor se rechaza con `graph.version`, y `publish`
 y `sync` no escriben sobre él.
 

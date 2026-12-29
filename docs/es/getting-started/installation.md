@@ -29,7 +29,7 @@ Elige una forma de instalarlo.
 Necesitas Node.js 24 o posterior y Git 2.38 o posterior.
 
 ```console
-npm install --global sharedgraph@1.3.0
+npm install --global sharedgraph@1.3.1
 sharedgraph --version
 ```
 
@@ -70,6 +70,24 @@ scoop update
 scoop update sharedgraph
 ```
 
+#### Chocolatey
+
+*Disponible desde 1.3.0.* Para Windows. No necesita Node.js. Necesita Git 2.38 o posterior.
+
+Ejecútalo en una consola con permisos de administrador. Chocolatey revisa las versiones
+nuevas, así que pueden aparecer allí más tarde.
+
+```powershell
+choco install sharedgraph
+sharedgraph --version
+```
+
+Para actualizar:
+
+```powershell
+choco upgrade sharedgraph
+```
+
 #### PyPI
 
 *Disponible desde 1.3.0.* Para Windows, macOS 13 o posterior y Linux. Trae el ejecutable y
@@ -77,14 +95,14 @@ no necesita Node.js. Necesita Git 2.38 o posterior. En Linux tiene los
 [requisitos](#linux-executables) de más abajo. Instálalo con pipx:
 
 ```console
-pipx install sharedgraph==1.3.0
+pipx install sharedgraph==1.3.1
 sharedgraph --version
 ```
 
 O con uv:
 
 ```console
-uv tool install sharedgraph==1.3.0
+uv tool install sharedgraph==1.3.1
 sharedgraph --version
 ```
 
@@ -105,7 +123,7 @@ que hayas descargado.
 
 ```console
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf sharedgraph-1.3.0-linux-x64.tar.gz
+tar -xzf sharedgraph-1.3.1-linux-x64.tar.gz
 ./sharedgraph --version
 ```
 
@@ -113,14 +131,14 @@ tar -xzf sharedgraph-1.3.0-linux-x64.tar.gz
 
 ```console
 shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf sharedgraph-1.3.0-macos-arm64.tar.gz
+tar -xzf sharedgraph-1.3.1-macos-arm64.tar.gz
 ./sharedgraph --version
 ```
 
 #### Windows
 
 ```powershell
-$file = 'sharedgraph-1.3.0-windows-x64.zip'
+$file = 'sharedgraph-1.3.1-windows-x64.zip'
 $expected = (Select-String -Path SHA256SUMS -SimpleMatch $file).Line.Split(' ')[0]
 (Get-FileHash $file -Algorithm SHA256).Hash -eq $expected
 Expand-Archive $file -DestinationPath sharedgraph
@@ -145,8 +163,8 @@ necesita Node.js ni Git en tu equipo. Sirve para consultar grafos, desde una ter
 MCP. Ejecútala en la carpeta de tu proyecto:
 
 ```console
-docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph ghcr.io/hector-ae21/sharedgraph:1.3.0 pull
-docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph ghcr.io/hector-ae21/sharedgraph:1.3.0 callers parseConfig
+docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph ghcr.io/hector-ae21/sharedgraph:1.3.1 pull
+docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph ghcr.io/hector-ae21/sharedgraph:1.3.1 callers parseConfig
 ```
 
 La imagen puede:
@@ -230,8 +248,8 @@ sharedgraph uninstall
 ```
 
 Después quita el programa de la forma en que lo instalaste: `npm uninstall --global sharedgraph`,
-`brew uninstall sharedgraph`, `scoop uninstall sharedgraph`, `pipx uninstall sharedgraph`,
-`uv tool uninstall sharedgraph`, o borra el ejecutable.
+`brew uninstall sharedgraph`, `scoop uninstall sharedgraph`, `choco uninstall sharedgraph`,
+`pipx uninstall sharedgraph`, `uv tool uninstall sharedgraph`, o borra el ejecutable.
 
 `uninstall` retira lo que `setup` añadió. Los ajustes y las copias locales se quedan en
 `~/.sharedgraph/`; borra esa carpeta para quitarlos. Sharedgraph no escribe nada dentro de tus
