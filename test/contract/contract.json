@@ -15,10 +15,19 @@
           "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
         }
       },
+      "migrate": {
+        "positionals": { "least": 0, "most": 1 },
+        "options": {
+          "branches": { "type": "string", "multiple": false, "aliases": [] },
+          "keep-branches": { "type": "boolean", "multiple": false, "aliases": [] },
+          "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
+        }
+      },
       "add": {
         "positionals": { "least": 1, "most": 1 },
         "options": {
           "branch": { "type": "string", "multiple": false, "aliases": [] },
+          "branches": { "type": "string", "multiple": true, "aliases": [] },
           "model": { "type": "string", "multiple": false, "aliases": [] },
           "exclude": { "type": "string", "multiple": true, "aliases": [] },
           "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
@@ -28,6 +37,7 @@
         "positionals": { "least": 1, "most": 1 },
         "options": {
           "keep-graph": { "type": "boolean", "multiple": false, "aliases": [] },
+          "branch": { "type": "string", "multiple": false, "aliases": [] },
           "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
         }
       },
@@ -60,6 +70,7 @@
           "store": { "type": "string", "multiple": false, "aliases": [] },
           "project": { "type": "string", "multiple": true, "aliases": ["only"] },
           "full": { "type": "boolean", "multiple": false, "aliases": [] },
+          "keep-removed": { "type": "boolean", "multiple": false, "aliases": [] },
           "max": { "type": "string", "multiple": false, "aliases": [] },
           "yes": { "type": "boolean", "multiple": false, "aliases": [] },
           "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
@@ -69,6 +80,7 @@
         "positionals": { "least": 0, "most": 1 },
         "options": {
           "under": { "type": "string", "multiple": false, "aliases": [] },
+          "branch": { "type": "string", "multiple": false, "aliases": [] },
           "dry-run": { "type": "boolean", "multiple": false, "aliases": [] }
         }
       },
@@ -192,6 +204,7 @@
       "init": [],
       "mcp": [],
       "measure": [],
+      "migrate": [],
       "publish": [],
       "pull": ["1"],
       "callers": [],
@@ -245,8 +258,10 @@
         "entry": {
           "keys": {
             "branch": "string",
+            "branches?": { "value": "\"protected\"", "items": "string" },
             "engine?": "string",
             "exclude?": { "items": "string" },
+            "maxBranches?": "number",
             "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
             "url": "string"
           }
@@ -345,6 +360,7 @@
         "config?": {
           "keys": {
             "allow?": { "items": "string" },
+            "branches?": { "value": "\"protected\"", "items": "string" },
             "defaults": {
               "keys": {
                 "engine": "string",
@@ -353,12 +369,17 @@
               }
             },
             "groups?": { "values": { "items": "string" } },
+            "layout?": "\"folders\"",
+            "maxBranches?": "number",
+            "owner?": "string",
             "projects": {
               "values": {
                 "keys": {
                   "branch": "string",
+                  "branches?": { "value": "\"protected\"", "items": "string" },
                   "engine?": "string",
                   "exclude?": { "items": "string" },
+                  "maxBranches?": "number",
                   "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
                   "url": "string"
                 }
@@ -2071,11 +2092,26 @@
         "spentUsd": "number"
       }
     },
+    "migrate": {
+      "keys": {
+        "configured": "boolean",
+        "copied": {
+          "items": { "keys": { "branch": "string", "folder": "string", "project": "string" } }
+        },
+        "deleted": { "items": "string" },
+        "dryRun": "boolean",
+        "jobs": { "items": "\"gitea\" | \"github\" | \"gitlab\"" },
+        "kept": { "items": { "keys": { "name": "string", "reason": "string" } } },
+        "store": "string"
+      }
+    },
     "publish": {
       "keys": {
+        "branch?": "string",
         "current?": {
           "value": "null",
           "keys": {
+            "branch?": "string",
             "meta": {
               "value": "null",
               "keys": {
@@ -2144,6 +2180,11 @@
     },
     "pull": {
       "keys": {
+        "branches?": {
+          "items": {
+            "keys": { "branch?": "string", "commit": "null | string", "updated?": "boolean" }
+          }
+        },
         "dryRun": "boolean",
         "keptBuild?": "boolean",
         "meta?": {
@@ -2174,6 +2215,7 @@
         "projects?": {
           "items": {
             "keys": {
+              "branches?": { "items": "string" },
               "builtHere?": "boolean",
               "commit?": "string",
               "error?": "string",
@@ -2187,6 +2229,7 @@
         },
         "published?": {
           "keys": {
+            "branch?": "string",
             "meta": {
               "value": "null",
               "keys": {
@@ -2229,7 +2272,12 @@
       "keys": {
         "found": "boolean",
         "graph": {
-          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+          "keys": {
+            "behind": "null | number",
+            "branch?": "string",
+            "changedFiles": "number",
+            "commit": "string"
+          }
         },
         "kind": "\"callers\" | \"calls\"",
         "omitted": {
@@ -2280,7 +2328,12 @@
       "keys": {
         "found": "boolean",
         "graph": {
-          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+          "keys": {
+            "behind": "null | number",
+            "branch?": "string",
+            "changedFiles": "number",
+            "commit": "string"
+          }
         },
         "kind": "\"callers\" | \"calls\"",
         "omitted": {
@@ -2347,7 +2400,12 @@
         "depth": "number",
         "found": "boolean",
         "graph": {
-          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+          "keys": {
+            "behind": "null | number",
+            "branch?": "string",
+            "changedFiles": "number",
+            "commit": "string"
+          }
         },
         "group?": {
           "keys": {
@@ -2450,7 +2508,12 @@
         "found": "boolean",
         "from": "string",
         "graph": {
-          "keys": { "behind": "null | number", "changedFiles": "number", "commit": "string" }
+          "keys": {
+            "behind": "null | number",
+            "branch?": "string",
+            "changedFiles": "number",
+            "commit": "string"
+          }
         },
         "kind": "\"path\"",
         "missing": { "items": "string" },
@@ -2472,6 +2535,7 @@
     },
     "remove": {
       "keys": {
+        "branches?": { "items": "string" },
         "dryRun": "boolean",
         "graphDeleted": "boolean",
         "project": "string",
@@ -2503,6 +2567,7 @@
           "items": {
             "keys": {
               "branch": "string",
+              "branches?": { "items": "string" },
               "builtAt?": "string",
               "bytes?": "number",
               "commit?": "string",
@@ -2589,6 +2654,7 @@
         },
         "store": {
           "keys": {
+            "branches?": { "items": { "keys": { "branch": "string", "commit": "null | string" } } },
             "commit": "null | string",
             "problem?": "\"agent.failed\" | \"config.invalid\" | \"engine.failed\" | \"engine.missing\" | \"engine.unsupported\" | \"git.failed\" | \"graph.corrupt\" | \"graph.missing\" | \"graph.version\" | \"lock.busy\" | \"model.denied\" | \"project.unknown\" | \"secrets.found\" | \"signature.invalid\" | \"signature.missing\" | \"signature.replayed\" | \"signature.unavailable\" | \"signature.untrusted\" | \"store.conflict\" | \"store.denied\" | \"store.missing\" | \"store.offline\" | \"usage.invalid\"",
             "url": "null | string"
@@ -2602,6 +2668,7 @@
         "projects": {
           "items": {
             "keys": {
+              "branch?": "string",
               "commit?": "string",
               "error?": "string",
               "previous?": "string",
@@ -2613,7 +2680,7 @@
                   "model": "\"claude\" | \"gemini\" | \"local\" | \"none\""
                 }
               },
-              "state": "\"available\" | \"current\" | \"failed\" | \"newer\" | \"published\"",
+              "state": "\"available\" | \"current\" | \"failed\" | \"newer\" | \"published\" | \"removable\" | \"removed\"",
               "warnings?": { "items": "string" }
             }
           }
@@ -2642,6 +2709,7 @@
         "graphs": {
           "items": {
             "keys": {
+              "branch?": "string",
               "commit?": "string",
               "problems": {
                 "items": {
@@ -2784,6 +2852,7 @@
     "sharedgraph.yml": {
       "keys": {
         "allow?": { "items": "string" },
+        "branches?": { "value": "\"protected\"", "items": "string" },
         "defaults": {
           "keys": {
             "engine": "string",
@@ -2792,12 +2861,17 @@
           }
         },
         "groups?": { "values": { "items": "string" } },
+        "layout?": "\"folders\"",
+        "maxBranches?": "number",
+        "owner?": "string",
         "projects": {
           "values": {
             "keys": {
               "branch": "string",
+              "branches?": { "value": "\"protected\"", "items": "string" },
               "engine?": "string",
               "exclude?": { "items": "string" },
+              "maxBranches?": "number",
               "model?": "\"claude\" | \"gemini\" | \"local\" | \"none\"",
               "url": "string"
             }
@@ -2886,7 +2960,9 @@
     "values": {
       "modelPolicies": ["none", "local", "gemini", "claude"],
       "signaturePolicies": ["off", "warn", "require"],
-      "graphBranch": "graph/<project>"
+      "graphBranch": "graph/<project>",
+      "graphsBranch": "graphs",
+      "branchFolder": "@release~2f1.0"
     },
     "bundle": {
       "meta.json": 65536,
@@ -3013,15 +3089,33 @@
               "branch": { "type": "string", "minLength": 1 },
               "engine": { "$ref": "#/$defs/engine" },
               "model": { "$ref": "#/$defs/model" },
-              "exclude": { "$ref": "#/$defs/exclude" }
+              "exclude": { "$ref": "#/$defs/exclude" },
+              "branches": { "$ref": "#/$defs/branches" },
+              "maxBranches": { "$ref": "#/$defs/maxBranches" }
             }
           }
-        }
+        },
+        "layout": { "const": "folders" },
+        "owner": { "type": "string", "pattern": "^[^/\\s]+(?:/[^/\\s]+)+$" },
+        "branches": { "$ref": "#/$defs/branches" },
+        "maxBranches": { "$ref": "#/$defs/maxBranches" }
       },
       "$defs": {
         "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
         "model": { "enum": ["none", "local", "gemini", "claude"] },
-        "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "branches": {
+          "oneOf": [
+            { "const": "protected" },
+            { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          ]
+        },
+        "maxBranches": { "type": "integer", "minimum": 1, "maximum": 100 }
+      },
+      "dependentRequired": {
+        "owner": ["layout"],
+        "branches": ["layout"],
+        "maxBranches": ["layout"]
       }
     }
   },
@@ -3038,10 +3132,10 @@
     "ModelPolicy": "export type ModelPolicy = 'none' | 'local' | 'gemini' | 'claude';",
     "parseRemote": "function parseRemote(url: string): ProjectId",
     "parseStoreConfig": "function parseStoreConfig(text: string): StoreConfig",
-    "ProjectEntry": "export interface ProjectEntry { url: string; branch: string; engine?: string; model?: ModelPolicy; exclude?: string[]; }",
+    "ProjectEntry": "export interface ProjectEntry { url: string; branch: string; branches?: BranchSelection; maxBranches?: number; engine?: string; model?: ModelPolicy; exclude?: string[]; }",
     "ProjectId": "export interface ProjectId { host: string; owner: string; name: string; key: string; }",
     "SharedgraphError": "class SharedgraphError extends Error { new (code: ErrorCode, message: string, options?: { hint?: string | undefined; cause?: unknown; }): SharedgraphError; code: ErrorCode; hint: string | undefined }",
     "SignaturePolicy": "export type SignaturePolicy = 'off' | 'warn' | 'require';",
-    "StoreConfig": "export interface StoreConfig { version: 1; defaults: { engine: string; model: ModelPolicy; exclude: string[]; }; projects: Record<string, ProjectEntry>; signatures?: SignaturePolicy; allow?: string[]; groups?: Record<string, string[]>; }"
+    "StoreConfig": "export interface StoreConfig { version: 1; defaults: { engine: string; model: ModelPolicy; exclude: string[]; }; projects: Record<string, ProjectEntry>; signatures?: SignaturePolicy; allow?: string[]; groups?: Record<string, string[]>; layout?: 'folders'; owner?: string; branches?: BranchSelection; maxBranches?: number; }"
   }
 }

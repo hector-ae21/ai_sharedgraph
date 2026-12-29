@@ -1,14 +1,20 @@
+import type { GraphMeta } from './graph.js';
+import type { CopyTrust } from './security.js';
 import type { ModelPolicy } from './config.js';
 
 /** What `sync` did with one project of a store. */
 export interface SyncOutcome {
   /** Name of the project in the store. */
   project: string;
+  /** Branch of the graph, in a store with folders. */
+  branch?: string;
   /**
    * What happened. `current` had nothing to build, `available` is what a dry run
-   * would publish and `newer` was left because the store moved meanwhile.
+   * would publish, `newer` was left because the store moved meanwhile, `removed`
+   * is the graph of a branch that is gone or not selected any more and `removable`
+   * one a dry run would remove.
    */
-  state: 'published' | 'current' | 'available' | 'newer' | 'failed';
+  state: 'published' | 'current' | 'available' | 'newer' | 'failed' | 'removed' | 'removable';
   /** Commit of the branch, when it could be read. */
   commit?: string;
   /** Commit of the graph the store had before. */
@@ -43,6 +49,8 @@ export interface SyncOptions {
   parallel: number;
   /** Whether files may be sent to the model a project names. */
   allowModel: boolean;
+  /** Leave the graphs of branches that are gone or not selected. */
+  keepRemoved?: boolean;
 }
 
 /** A CI system `init` can write a scheduled job for. */
@@ -54,4 +62,52 @@ export interface CiJob {
   path: string;
   /** Content of the file. */
   content: string;
+}
+
+/** The branches of a project `sync` keeps graphs of. */
+export interface BranchPlan {
+  /** Branches that exist and are selected, the main one first. */
+  branches: string[];
+  /** Whether the branches were read in full, so that graphs may be removed. */
+  complete: boolean;
+  /** What the user should know. */
+  warnings: string[];
+}
+
+/** Where the copy of one graph is and how it got here. */
+export interface LocalPointer extends CopyTrust {
+  /** Name of the folder of the copy. */
+  revision: string;
+  /** When it was installed or checked, in ISO 8601. */
+  fetchedAt: string;
+  /** Working tree of a graph built on this computer. */
+  builtIn?: string;
+  /** Whether the store has a graph of this branch. */
+  published?: boolean;
+  /** Commit of the graph. */
+  commit?: string;
+}
+
+/** The copies of a project of a store with folders, one for each branch. */
+export interface LocalBranches {
+  /** Main branch of the project. */
+  main: string;
+  /** Copy by branch name. */
+  branches: Record<string, LocalPointer>;
+}
+
+/** What a pull brought. */
+export interface PulledGraph {
+  /** Metadata of the copy. */
+  meta: GraphMeta;
+  /** Its folder. */
+  dir: string;
+  /** Whether a copy changed. */
+  updated: boolean;
+  /** Set when a graph built here was kept instead of the published one. */
+  keptBuild?: true;
+  /** What else the user should know. */
+  warning?: string;
+  /** What became of each branch, in a store with folders. */
+  branches?: { branch: string; commit: string; updated: boolean }[];
 }

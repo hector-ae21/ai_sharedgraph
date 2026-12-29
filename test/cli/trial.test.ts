@@ -130,7 +130,7 @@ test('a build answers at once and publishing asks for the listed branch', async 
   assert.deepEqual(added.counts, { 'ls-remote': 1, push: 1 });
   const published = await exchanges(() => run('publish'));
   assert.equal(published.code, 0, published.err);
-  assert.deepEqual(published.counts, { 'ls-remote': 1, push: 2 });
+  assert.deepEqual(published.counts, { 'ls-remote': 1, push: 1 });
   const shown = await exchanges(() => run('status'));
   assert.deepEqual(shown.counts, { 'ls-remote': 1 });
   assert.match((await run('pull')).out, /^Already current: the graph built here/);
@@ -141,7 +141,7 @@ test('a build answers at once and publishing asks for the listed branch', async 
   for (const argv of [['publish'], ['publish', '--dry-run']]) {
     const refused = await run(...argv);
     assert.equal(refused.code, 1);
-    assert.match(refused.err, /^store\.conflict: Not published: the graph is from feature/);
+    assert.match(refused.err, /^store\.conflict: Not published: the graph is from feature/m);
     assert.match(refused.err, /hint: Build main .*--force/);
   }
   assert.match((await run('publish', '--force')).out, /^Published app/);

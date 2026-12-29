@@ -13,6 +13,8 @@ const WORDS = {
   available: 'would publish',
   newer: 'left newer',
   failed: 'failed',
+  removed: 'removed',
+  removable: 'would remove',
 } as const;
 
 /**
@@ -35,7 +37,8 @@ async function storeOf(context: CommandContext): Promise<Store> {
 
 export const sync: Command = {
   name: 'sync',
-  usage: 'sync [--store <url>] [--project <name>]... [--full] [--max <n>] [--yes] [--dry-run]',
+  usage:
+    'sync [--store <url>] [--project <name>]... [--full] [--keep-removed] [--max <n>] [--yes] [--dry-run]',
   summary: 'Publish the graph of every listed project whose branch moved',
   options: {
     store: {
@@ -51,6 +54,10 @@ export const sync: Command = {
       help: 'Look only at this project of the store; may be repeated',
     },
     full: { type: 'boolean', help: 'Publish again also the projects whose branch did not move' },
+    'keep-removed': {
+      type: 'boolean',
+      help: 'Keep the graphs of branches that are gone or not selected',
+    },
     max: { type: 'string', value: '<n>', help: 'Most projects built at once (default: 2)' },
     yes: { type: 'boolean', help: 'Agree to send files to the model a project names' },
     'dry-run': { type: 'boolean', help: 'Show what would be published and build nothing' },
@@ -72,10 +79,12 @@ export const sync: Command = {
       dryRun,
       parallel,
       allowModel: args.flags.has('yes'),
+      keepRemoved: args.flags.has('keep-removed'),
     });
-    const lines = projects.map(({ project, state, commit, error }) =>
-      `${WORDS[state]} ${project} ${error ?? shortCommit(commit ?? '')}`.trimEnd(),
-    );
+    const lines = projects.map(({ project, branch, state, commit, error }) => {
+      const name = branch === undefined ? project : `${project} ${clean(branch)}`;
+      return `${WORDS[state]} ${name} ${error ?? shortCommit(commit ?? '')}`.trimEnd();
+    });
     for (const { project, sends } of projects) {
       if (!sends) continue;
       const size = `${plural(sends.files.length, 'file')} (${plural(sends.bytes, 'byte')}), before exclude patterns`;
@@ -92,8 +101,12 @@ export const sync: Command = {
       projects.filter((project) => project.state === state).length;
     const done = dryRun ? `${count('available')} to publish` : `${count('published')} published`;
     const newer = count('newer') ? `, ${count('newer')} left newer` : '';
+    const removed = count(dryRun ? 'removable' : 'removed');
+    const gone = removed ? `, ${removed} ${dryRun ? 'to remove' : 'removed'}` : '';
+    const total = new Set(projects.map(({ project }) => project)).size;
+    const graphs = projects.length > total ? `, ${plural(projects.length, 'graph')}` : '';
     lines.push(
-      `${plural(projects.length, 'project')}: ${done}, ${count('current')} up to date${newer}, ${count('failed')} failed`,
+      `${plural(total, 'project')}${graphs}: ${done}${gone}, ${count('current')} up to date${newer}, ${count('failed')} failed`,
     );
     return {
       data: { dryRun, store: store.url, projects },

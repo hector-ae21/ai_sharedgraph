@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { readUserConfig } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
 import { runGit } from '../core/exec.js';
+import { backOff } from '../core/retry.js';
 import { assertNoSecrets } from '../security/secrets.js';
 import { signMeta, signingKey } from '../security/signatures.js';
 import { takeWarnings } from '../storage/git-store.js';
@@ -25,7 +26,8 @@ const ATTEMPTS = 4;
  * @param options - `force` publishes even when the store is the same or newer.
  * `replaces` is a revision to replace even when its commit looks newer, for a
  * caller that knows the branch has moved away from it; any other revision is
- * compared as usual.
+ * compared as usual. `branch` is the branch the graph is published to in a store
+ * with folders, that of the graph when omitted.
  * @returns The revision left in the store, the one it replaced, why nothing was
  * published when that is the case, and what else the user should know.
  * @throws {@link SharedgraphError} `graph.version` when the store holds a graph
@@ -37,7 +39,7 @@ export async function publishGraph(
   store: Store,
   name: string,
   bundle: GraphBundle,
-  options: { force?: boolean; replaces?: string } = {},
+  options: { force?: boolean; replaces?: string; branch?: string } = {},
 ): Promise<{
   revision: string;
   replaced: string | null;
@@ -47,8 +49,9 @@ export async function publishGraph(
   const config = await configOf(store);
   await assertNoSecrets(bundle.dir, name, config.allow);
   const signature = await signatureOf(bundle, config.signatures === 'require');
+  const branch = options.branch ?? bundle.meta.branch;
   for (let attempt = 1; ; attempt += 1) {
-    const current = await store.find(name);
+    const current = await store.find(name, branch);
     const warnings: string[] = [];
     if (current && !current.meta) {
       if (current.problem === 'graph.version') {
@@ -76,11 +79,12 @@ export async function publishGraph(
     }
     const replaced = current?.revision ?? null;
     try {
-      const revision = await store.publish(name, bundle, replaced, signature);
+      const revision = await store.publish(name, bundle, replaced, signature, branch);
       return { revision, replaced, warnings: [...warnings, ...takeWarnings(store, name)] };
     } catch (error) {
       const moved = error instanceof SharedgraphError && error.code === 'store.conflict';
       if (!moved || attempt >= ATTEMPTS) throw error;
+      await backOff(attempt);
     }
   }
 }

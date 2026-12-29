@@ -159,28 +159,47 @@ export async function verifySignature(
   }
 }
 
-/** The time of the newest signed graph this computer accepted for a project. */
-async function newestSeen(id: ProjectId): Promise<string | null> {
+/** What `seen-signed.json` of a project remembers. */
+interface Seen {
+  builtAt?: string;
+  branches?: Record<string, string>;
+}
+
+async function readSeen(id: ProjectId): Promise<Seen> {
   try {
     const value = JSON.parse(await readFile(join(graphDir(id), SEEN_FILE), 'utf8')) as {
       builtAt?: unknown;
+      branches?: unknown;
     };
-    return typeof value.builtAt === 'string' ? value.builtAt : null;
+    const branches = Object.entries(
+      typeof value.branches === 'object' && value.branches !== null ? value.branches : {},
+    ).filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+    return {
+      ...(typeof value.builtAt === 'string' ? { builtAt: value.builtAt } : {}),
+      ...(branches.length ? { branches: Object.fromEntries(branches) } : {}),
+    };
   } catch {
-    return null;
+    return {};
   }
 }
 
+/** The time of the newest signed graph this computer accepted for a branch of a project. */
+async function newestSeen(id: ProjectId, branch: string): Promise<string | null> {
+  const { builtAt, branches } = await readSeen(id);
+  if (!branches) return builtAt ?? null;
+  return Object.hasOwn(branches, branch) ? (branches[branch] as string) : null;
+}
+
 /**
- * Refuses a signed graph built before one already accepted on this computer: an
- * older signed graph that was put back.
+ * Refuses a signed graph built before one of its branch already accepted on this
+ * computer: an older signed graph that was put back.
  *
  * @param id - The project.
  * @param meta - Metadata of the signed graph.
  * @throws {@link SharedgraphError} `signature.replayed`.
  */
 export async function assertNotReplayed(id: ProjectId, meta: GraphMeta): Promise<void> {
-  const seen = await newestSeen(id);
+  const seen = await newestSeen(id, meta.branch);
   if (seen !== null && Date.parse(meta.builtAt) < Date.parse(seen)) {
     throw new SharedgraphError(
       'signature.replayed',
@@ -254,6 +273,8 @@ export async function enforceSignature(
  */
 export async function noteSigned(id: ProjectId, meta: GraphMeta): Promise<void> {
   const folder = graphDir(id);
+  const { branches = {} } = await readSeen(id);
   await mkdir(folder, PRIVATE_FOLDER);
-  await writeFile(join(folder, SEEN_FILE), JSON.stringify({ builtAt: meta.builtAt }));
+  const seen = { builtAt: meta.builtAt, branches: { ...branches, [meta.branch]: meta.builtAt } };
+  await writeFile(join(folder, SEEN_FILE), JSON.stringify(seen));
 }

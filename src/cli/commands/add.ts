@@ -30,13 +30,20 @@ async function defaultBranch(url: string): Promise<string> {
 
 export const add: Command = {
   name: 'add',
-  usage: 'add <repo-url> [--branch <name>] [--model <policy>] [--exclude <pattern>]... [--dry-run]',
+  usage:
+    'add <repo-url> [--branch <name>] [--branches <name>]... [--model <policy>] [--exclude <pattern>]... [--dry-run]',
   summary: 'List a project in its store',
   options: {
     branch: {
       type: 'string',
       value: '<name>',
-      help: 'Branch whose graph the store keeps (default: the remote default)',
+      help: 'Main branch, whose graph the store keeps (default: the remote default)',
+    },
+    branches: {
+      type: 'string',
+      multiple: true,
+      value: '<name>',
+      help: 'Other branches to keep: protected, or names and patterns; may be repeated',
     },
     model: {
       type: 'string',
@@ -83,6 +90,12 @@ export const add: Command = {
     const name = taken?.[0] ?? id.name;
     const previous = taken?.[1];
     const exclude = args.values.get('exclude');
+    const branches = args.values.get('branches');
+    if (branches && config.layout !== 'folders') {
+      throw new SharedgraphError('config.invalid', '--branches needs a store with folders.', {
+        hint: 'Run sharedgraph migrate first.',
+      });
+    }
     const entry: ProjectEntry = {
       ...previous,
       url,
@@ -90,6 +103,10 @@ export const add: Command = {
     };
     if (policy) entry.model = policy;
     if (exclude) entry.exclude = exclude;
+    if (branches) {
+      entry.branches =
+        branches.length === 1 && branches[0] === 'protected' ? 'protected' : branches;
+    }
     const next: StoreConfig = { ...config, projects: { ...config.projects, [name]: entry } };
     const dryRun = args.flags.has('dry-run');
     if (!dryRun) await store.writeConfig(next, `${previous ? 'update' : 'add'} ${name}`);

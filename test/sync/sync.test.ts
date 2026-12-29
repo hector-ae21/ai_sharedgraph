@@ -10,7 +10,7 @@ import { localGraph } from '../../src/sync/local.js';
 import { publishGraph } from '../../src/sync/publish.js';
 import { pullGraph } from '../../src/sync/pull.js';
 import type { GraphBundle } from '../../src/types/index.js';
-import { bare, fakeEngine, forge, newStore } from '../storage/fixtures.js';
+import { FOLDERS, graphRef, bare, fakeEngine, forge, newStore } from '../storage/fixtures.js';
 import { gitIn, project } from '../support/sandbox.js';
 import { untouched } from '../support/untouched.js';
 
@@ -56,8 +56,10 @@ test('publish and pull', async () => {
   const published = await untouched(root, () => publishGraph(store, 'app', bundle));
   assert.equal(published.replaced, null);
   assert.equal(published.skipped, undefined);
-  assert.equal(gitIn(repository, 'rev-list', '--count', 'graph/app'), '1');
-  assert.match(gitIn(repository, 'show', 'main:README.md'), /\| app \| main \| [0-9a-f]{10} \|/);
+  assert.equal(gitIn(repository, 'rev-list', '--count', FOLDERS ? 'graphs' : 'graph/app'), '1');
+  if (!FOLDERS) {
+    assert.match(gitIn(repository, 'show', 'main:README.md'), /\| app \| main \| [0-9a-f]{10} \|/);
+  }
   assert.equal((await publishGraph(store, 'app', await build(root))).skipped, 'same');
 
   const pulled = await pullGraph(ID, { store });
@@ -126,15 +128,17 @@ test('a corrupt graph is replaced and a newer format is kept', async () => {
   assert.equal((await store.find('app'))?.revision, published.revision);
 
   forge(repository, 'app', [{ name: 'meta.json', content: '{"formatVersion":2}' }]);
-  const kept = gitIn(repository, 'rev-parse', 'graph/app');
+  const kept = gitIn(repository, 'rev-parse', graphRef('app'));
   await assert.rejects(publishGraph(store, 'app', bundle, { force: true }), {
     code: 'graph.version',
   });
   await assert.rejects(pullGraph(ID, { store }), { code: 'graph.version' });
-  assert.equal(gitIn(repository, 'rev-parse', 'graph/app'), kept);
+  assert.equal(gitIn(repository, 'rev-parse', graphRef('app')), kept);
 });
 
-test('a README that cannot be updated is a warning', async () => {
+const NO_README = FOLDERS && 'publishing does not write the README of a store with folders';
+
+test('a README that cannot be updated is a warning', { skip: NO_README }, async () => {
   const repository = await newStore();
   const hook = '#!/bin/sh\ntest "$1" != refs/heads/main\n';
   writeFileSync(join(repository, 'hooks', 'update'), hook, { mode: 0o755 });

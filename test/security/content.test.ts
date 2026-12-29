@@ -19,7 +19,7 @@ import { buildGraph } from '../../src/sync/build.js';
 import { storeDir } from '../../src/core/paths.js';
 import type { CallAnswer } from '../../src/query/types.js';
 import { context, graph, OPTIONS } from '../query/fixtures.js';
-import { fakeEngine, forge, GRAPH, meta, newStore } from '../storage/fixtures.js';
+import { FOLDERS, fakeEngine, forge, GRAPH, meta, newStore } from '../storage/fixtures.js';
 import { folder, gitIn, project, terminal } from '../support/sandbox.js';
 
 test('names and owners that are free text do not leave the graph', () => {
@@ -204,12 +204,14 @@ test('a graph branch is fetched without its history', async () => {
     { name: 'meta.json', content: JSON.stringify(meta({ 'graph.json.gz': GRAPH })) },
   ];
   forge(url, 'app', content);
-  const tree = gitIn(url, 'rev-parse', 'graph/app^{tree}');
-  const child = gitIn(url, 'commit-tree', tree, '-p', 'graph/app', '-m', 'second');
-  gitIn(url, 'update-ref', 'refs/heads/graph/app', child);
+  const branch = FOLDERS ? 'graphs' : 'graph/app';
+  const tree = gitIn(url, 'rev-parse', `${branch}^{tree}`);
+  const child = gitIn(url, 'commit-tree', tree, '-p', branch, '-m', 'second');
+  gitIn(url, 'update-ref', `refs/heads/${branch}`, child);
   const store = await openGitStore(url);
   assert.ok(await store.find('app'));
-  const count = gitIn(storeDir(url), 'rev-list', '--count', 'refs/remotes/store/graph/app');
+  const local = FOLDERS ? `${storeDir(url)}-graphs` : storeDir(url);
+  const count = gitIn(local, 'rev-list', '--count', `refs/remotes/store/${branch}`);
   assert.equal(count, '1');
 });
 

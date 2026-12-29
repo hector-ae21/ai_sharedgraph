@@ -63,7 +63,10 @@ function groupsOf(config: StoreConfig, names: string[]): SiteGroup[] {
 async function readProject(source: Source, name: string, base: SiteProject): Promise<Read> {
   const { store, config, user } = source;
   const id = parseRemote(config.projects[name]?.url ?? '');
-  const published = await store.find(name);
+  const all = config.layout === 'folders' ? await store.graphs(name) : [];
+  const published = config.layout === 'folders' ? (all[0] ?? null) : await store.find(name);
+  const branches = all.length ? { branches: all.map((graph) => clean(graph.branch ?? '')) } : {};
+  base = { ...base, ...branches };
   if (!published) return { project: base };
   if (!published.meta) {
     throw new SharedgraphError(published.problem ?? 'graph.corrupt', 'The graph cannot be read.');
@@ -85,6 +88,7 @@ async function readProject(source: Source, name: string, base: SiteProject): Pro
       async (folder, found) => {
         checked = await enforceSignature(policy, folder, found, id, user.signing?.signers);
       },
+      config.layout === 'folders' ? published.branch : undefined,
     );
     const { warning } = checked;
     const project: SiteProject = {

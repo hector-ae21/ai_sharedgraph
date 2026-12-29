@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { writeUserConfig } from '../../src/core/config.js';
 import { openGitStore } from '../../src/storage/git-store.js';
+import { GRAPH_REFS, held } from '../storage/fixtures.js';
 import { cli, fakeGraphify, hosted, refuse, storeOf } from '../sync/fixtures.js';
 import { gitIn, project } from '../support/sandbox.js';
 import { untouched } from '../support/untouched.js';
@@ -19,9 +20,6 @@ async function published(names: string[]) {
   return { store, run };
 }
 
-const branches = (store: string): string =>
-  gitIn(store, 'for-each-ref', '--format=%(refname:short)');
-
 test('remove takes a project off the list and deletes its graph', async () => {
   const { store, run } = await published(['first', 'second', 'third']);
   const before = gitIn(store, 'for-each-ref');
@@ -35,17 +33,17 @@ test('remove takes a project off the list and deletes its graph', async () => {
   assert.equal(removed.code, 0, removed.err);
   assert.equal(JSON.parse(removed.out).project, 'first');
   assert.deepEqual(JSON.parse(removed.out).graphDeleted, true);
-  assert.equal(branches(store), 'graph/second\ngraph/third\nmain');
+  assert.deepEqual(held(store), ['second', 'third']);
   const config = await (await openGitStore(store)).readConfig();
   assert.deepEqual(Object.keys(config.projects), ['second', 'third']);
-  assert.doesNotMatch(gitIn(store, 'show', 'main:README.md'), /\| first /);
+  assert.doesNotMatch(gitIn(store, 'show', 'main:README.md'), /\| \[?first\b/);
 
   const kept = await run('second', '--keep-graph');
   assert.match(kept.out, /stays in the store/);
-  assert.equal(branches(store), 'graph/second\ngraph/third\nmain');
+  assert.deepEqual(held(store), ['second', 'third']);
   assert.equal((await run('second', '--keep-graph')).code, 1);
-  assert.match((await run('second')).out, /^Deleted the graph of second$/);
-  assert.equal(branches(store), 'graph/third\nmain');
+  assert.match((await run('second')).out, /^Deleted the graph of second( \(main\))?$/);
+  assert.deepEqual(held(store), ['third']);
 
   const unknown = await run('second');
   assert.equal(unknown.code, 1);
@@ -56,11 +54,11 @@ test('remove takes a project off the list and deletes its graph', async () => {
 
 test('a store that refuses the deletion keeps the graph', async () => {
   const { store, run } = await published(['kept']);
-  refuse(store, 'refs/heads/graph/*');
+  refuse(store, GRAPH_REFS);
   const result = await run('kept');
   assert.equal(result.code, 1);
   assert.match(result.err, /^store\.denied: /);
-  assert.equal(branches(store), 'graph/kept\nmain');
+  assert.deepEqual(held(store), ['kept']);
   await writeUserConfig({ version: 1, stores: {} });
 });
 
@@ -68,7 +66,7 @@ test('a graph that moved is not deleted', async () => {
   const { store } = await published(['moved']);
   const opened = await openGitStore(store);
   await assert.rejects(opened.remove('moved', 'a'.repeat(40)), { code: 'store.conflict' });
-  assert.equal(branches(store), 'graph/moved\nmain');
+  assert.deepEqual(held(store), ['moved']);
   await writeUserConfig({ version: 1, stores: {} });
 });
 

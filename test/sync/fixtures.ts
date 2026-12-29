@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { main } from '../../src/cli/main.js';
 import type { ProjectEntry, StoreConfig } from '../../src/types/index.js';
 import { fakeCommand, onPath } from '../agents/fakes.js';
-import { newStore } from '../storage/fixtures.js';
+import { FOLDERS, newStore } from '../storage/fixtures.js';
 import { folder, gitIn, terminal } from '../support/sandbox.js';
 
 /**
@@ -84,6 +84,7 @@ export function storeOf(names: string[], entry: Partial<ProjectEntry> = {}): Pro
   );
   const config: StoreConfig = {
     version: 1,
+    ...(FOLDERS ? { layout: 'folders' as const } : {}),
     defaults: { engine: 'graphify', model: 'none', exclude: [] },
     projects,
   };

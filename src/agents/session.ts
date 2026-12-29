@@ -7,6 +7,7 @@ import { currentProject } from '../core/project.js';
 import { knownRoots, rememberRoot } from '../core/roots.js';
 import { plural } from '../core/text.js';
 import { localGraph } from '../sync/local.js';
+import { selectGraph } from '../sync/select.js';
 import type { GraphMeta } from '../types/index.js';
 import { refreshBelowInBackground, refreshInBackground } from './refresh.js';
 
@@ -20,12 +21,13 @@ const STALE_BELOW_MS = 24 * STALE_MS;
  * graph. In a folder that is not a project but has
  * known projects with a graph below, it says how many and how to pick one, and
  * copies older than a day are updated, at most once a day for that folder.
- * Nothing read from the graph or the store is free text.
+ * Nothing read from the graph or the store is free text, but the branch named in
+ * a store with folders, which is cleaned.
  *
  * @param cwd - Folder of the session.
  * @param refresh - Starts the update of a project given by its root.
  * @param refreshBelow - Starts the update of every project below a folder.
- * @returns At most six lines, or `''` when there is no copy of a graph to offer.
+ * @returns At most seven lines, or `''` when there is no copy of a graph to offer.
  */
 export async function sessionStart(
   cwd: string,
@@ -36,9 +38,9 @@ export async function sessionStart(
     const project = await currentProject(cwd);
     if (!project) return await below(cwd, refreshBelow);
     await rememberRoot(project.id, project.root);
-    const local = await localGraph(project.id);
+    const { graph: local, note } = await selectGraph(project);
     const age = local ? Date.now() - Date.parse(local.fetchedAt) : Number.NaN;
-    const text = local ? sessionText(local.meta) : '';
+    const text = local ? sessionText(local.meta, note) : '';
     if (!(age >= 0 && age < STALE_MS) && (await refreshDue(project.id.key))) {
       try {
         refresh(project.root);
@@ -56,9 +58,10 @@ export async function sessionStart(
  * The lines that tell an agent about a graph.
  *
  * @param meta - Metadata of the graph.
- * @returns Five lines without free text from the graph.
+ * @param note - In a store with folders, the line that names the branch used.
+ * @returns Five lines without free text from the graph, and the note.
  */
-export function sessionText(meta: GraphMeta): string {
+export function sessionText(meta: GraphMeta, note?: string): string {
   const commit = /^[0-9a-f]{7,64}$/i.test(meta.commit) ? meta.commit.slice(0, 10) : 'unknown';
   return [
     `Sharedgraph has a code graph of this project (commit ${commit}${builtAgo(meta.builtAt)}).`,
@@ -66,6 +69,7 @@ export function sessionText(meta: GraphMeta): string {
     'What a function calls: sharedgraph calls <name[@file]> [--deep]',
     'How one function reaches another: sharedgraph path <from> <to>',
     'For anything else, search the files.',
+    ...(note ? [note] : []),
   ].join('\n');
 }
 

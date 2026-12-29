@@ -18,6 +18,8 @@ export interface PullOutcome {
   state: 'updated' | 'current' | 'available' | 'no-graph' | 'failed';
   /** Commit of the graph, when there is one. */
   commit?: string;
+  /** The branches fetched, in a store with folders. */
+  branches?: string[];
   /** Set when a graph built here was kept instead of the published one. */
   builtHere?: true;
   /** What the signature policy `warn` found. */

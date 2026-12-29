@@ -6,7 +6,7 @@ import { withLock } from '../core/locks.js';
 import { PRIVATE_FOLDER, storeDir } from '../core/paths.js';
 import { heldBranches } from '../core/snapshot.js';
 import { clean, redact } from '../core/text.js';
-import type { RunOptions, RunResult } from '../types/index.js';
+import type { RunOptions, RunResult, TreeEntry } from '../types/index.js';
 
 /** Hint shared by every "cannot reach that repository" failure. */
 export const NOT_FOUND_HINT =
@@ -18,6 +18,8 @@ const LOCK_WAIT_MS = TRANSFER_TIMEOUT_MS;
 const MAX_BRANCHES = 2000;
 const MAX_BRANCH_BYTES = 64 * 1024 * 1024;
 const MAX_TRANSFER_BYTES = 2 * 1024 * 1024 * 1024;
+const MAX_PARTIAL_BYTES = 1024 * 1024 * 1024;
+const PARTIAL = 'blob:none';
 const MEASURE_EVERY_MS = 250;
 
 /** Object plumbing on the local bare repository of a store, and its exchange with the remote. */
@@ -28,6 +30,7 @@ export class Remote {
     private readonly target: string,
     private readonly dir: string,
     private readonly bounded: boolean,
+    private readonly partial: boolean = false,
   ) {}
 
   /**
@@ -41,13 +44,34 @@ export class Remote {
    * @throws {@link SharedgraphError} `config.invalid` when `url` is not a URL or a path.
    */
   static async open(url: string, into?: string): Promise<Remote> {
+    return Remote.prepared(url, into, false);
+  }
+
+  /**
+   * As {@link Remote.open}, with a repository of its own that asks the server for
+   * commits and trees only, and for each blob when it is needed. A server that
+   * cannot filter sends everything, within a limit.
+   *
+   * @param url - Git URL or path of a local repository.
+   * @returns The connection to the store.
+   * @throws {@link SharedgraphError} `config.invalid` when `url` is not a URL or a path.
+   */
+  static async openPartial(url: string): Promise<Remote> {
+    return Remote.prepared(url, undefined, true);
+  }
+
+  private static async prepared(
+    url: string,
+    into: string | undefined,
+    partial: boolean,
+  ): Promise<Remote> {
     if (url.trim() === '' || url.startsWith('-') || /[\u0000-\u001f]|^[a-z0-9+.-]+::/i.test(url)) {
       throw new SharedgraphError('config.invalid', 'The store URL is not a URL or a path.');
     }
     const local = !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) && !/^[^/\\]{2,}:/.test(url);
     const target = local ? resolve(url) : url;
-    const dir = into ?? storeDir(target);
-    const remote = new Remote(target, dir, into === undefined);
+    const dir = into ?? `${storeDir(target)}${partial ? '-graphs' : ''}`;
+    const remote = new Remote(target, dir, into === undefined, partial);
     await remote.locked(() => remote.prepare());
     return remote;
   }
@@ -76,7 +100,8 @@ export class Remote {
     return listing;
   }
 
-  private forget(): void {
+  /** Drops the held branch list, so that the next question goes to the remote. */
+  forget(): void {
     heldBranches()?.delete(this.target);
   }
 
@@ -117,13 +142,16 @@ export class Remote {
             'gc.autoDetach=false',
             'fetch',
             '--depth=1',
+            this.partial ? `--filter=${PARTIAL}` : '--no-filter',
             '--quiet',
             '--no-tags',
             '--no-write-fetch-head',
             this.target,
             ...refspecs,
           ],
-          refspecs.length,
+          this.partial
+            ? MAX_PARTIAL_BYTES
+            : Math.min(refspecs.length * MAX_BRANCH_BYTES, MAX_TRANSFER_BYTES),
         );
       } catch (error) {
         this.forget();
@@ -160,6 +188,74 @@ export class Remote {
   }
 
   /**
+   * The entries of a tree, without their sizes, which would need the blobs.
+   *
+   * @param tree - A tree or a commit held locally.
+   * @param recursive - Also what its folders hold, with paths for names.
+   * @returns The entries.
+   */
+  async entries(tree: string, recursive = false): Promise<TreeEntry[]> {
+    const result = await this.checked(['ls-tree', '-z', ...(recursive ? ['-r', '-t'] : []), tree]);
+    return result.stdout
+      .toString('utf8')
+      .split('\0')
+      .filter((line) => line !== '')
+      .map((line) => {
+        const tab = line.indexOf('\t');
+        const [mode = '', type = '', sha = ''] = line.slice(0, tab).split(' ');
+        return { mode, type, sha, name: line.slice(tab + 1) };
+      });
+  }
+
+  /**
+   * Fetches, in one request, those of some blobs that are not held locally.
+   *
+   * @param shas - The objects.
+   * @param limit - Most bytes the answer may take.
+   */
+  async receiveBlobs(shas: string[], limit: number): Promise<void> {
+    await this.locked(async () => {
+      const held = await this.text([
+        'cat-file',
+        '--batch-all-objects',
+        '--unordered',
+        '--batch-check=%(objectname)',
+      ]);
+      const local = new Set(held.split('\n'));
+      const missing = [...new Set(shas)].filter((sha) => !local.has(sha));
+      if (!missing.length) return;
+      await this.receive(
+        [
+          '-c',
+          'gc.autoDetach=false',
+          '-c',
+          'fetch.negotiationAlgorithm=noop',
+          'fetch',
+          this.target,
+          '--quiet',
+          '--no-tags',
+          '--no-write-fetch-head',
+          '--recurse-submodules=no',
+          `--filter=${PARTIAL}`,
+          '--stdin',
+        ],
+        limit,
+        `${missing.join('\n')}\n`,
+      );
+    });
+  }
+
+  /**
+   * The size of a blob held locally.
+   *
+   * @param sha - The object.
+   * @returns Its size in bytes.
+   */
+  async blobSize(sha: string): Promise<number> {
+    return Number(await this.text(['cat-file', '-s', sha]));
+  }
+
+  /**
    * The bytes of a blob held locally.
    *
    * @param sha - The object.
@@ -186,13 +282,11 @@ export class Remote {
    * @param entries - Its entries.
    * @returns The object.
    */
-  async writeTree(
-    entries: { mode: string; type: string; sha: string; name: string }[],
-  ): Promise<string> {
+  async writeTree(entries: TreeEntry[]): Promise<string> {
     const input = entries
       .map(({ mode, type, sha, name }) => `${mode} ${type} ${sha}\t${name}\0`)
       .join('');
-    return this.text(['mktree', '-z'], { input });
+    return this.text(['mktree', '-z', ...(this.partial ? ['--missing'] : [])], { input });
   }
 
   /**
@@ -223,7 +317,14 @@ export class Remote {
     const lease = expected === undefined ? [] : [`--force-with-lease=${ref}:${expected ?? ''}`];
     try {
       await this.network(
-        ['push', '--porcelain', ...lease, this.target, `${commit ?? ''}:${ref}`],
+        [
+          ...(this.partial ? ['-c', 'pack.window=0'] : []),
+          'push',
+          '--porcelain',
+          ...lease,
+          this.target,
+          `${commit ?? ''}:${ref}`,
+        ],
         TRANSFER_TIMEOUT_MS,
       );
     } catch (error) {
@@ -249,12 +350,11 @@ export class Remote {
    * Fetches, stopping once more bytes arrive than the branches of a store may
    * take. What the store has sent so far is then deleted with its folder.
    */
-  private async receive(args: string[], branches: number): Promise<void> {
+  private async receive(args: string[], limit: number, input?: string): Promise<void> {
     if (!this.bounded) {
-      await this.network(args, TRANSFER_TIMEOUT_MS);
+      await this.network(args, TRANSFER_TIMEOUT_MS, undefined, input);
       return;
     }
-    const limit = Math.min(branches * MAX_BRANCH_BYTES, MAX_TRANSFER_BYTES);
     const before = await size(this.dir);
     const exceeded = new AbortController();
     let measuring = Promise.resolve();
@@ -266,7 +366,7 @@ export class Remote {
     }, MEASURE_EVERY_MS);
     let failure: unknown;
     try {
-      await this.network(args, TRANSFER_TIMEOUT_MS, exceeded.signal);
+      await this.network(args, TRANSFER_TIMEOUT_MS, exceeded.signal, input);
     } catch (error) {
       failure = error;
     } finally {
@@ -277,7 +377,9 @@ export class Remote {
     if (exceeded.signal.aborted) {
       await rm(this.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       throw new SharedgraphError('git.failed', 'The store sent more than a store may hold.', {
-        hint: 'Check what its branches hold.',
+        hint: this.partial
+          ? 'A server without partial fetch sends the whole store: check its size.'
+          : 'Check what its branches hold.',
       });
     }
     if (failure) throw failure;
@@ -343,6 +445,7 @@ export class Remote {
     args: string[],
     timeoutMs: number,
     signal?: AbortSignal,
+    input?: string,
   ): Promise<RunResult> {
     let result: RunResult;
     try {
@@ -353,6 +456,7 @@ export class Remote {
           remote: true,
           env: await this.silent(),
           ...(signal && { signal }),
+          ...(input !== undefined && { input }),
         },
       );
     } catch (error) {
@@ -391,6 +495,11 @@ export function classify(result: RunResult): SharedgraphError {
   if (rejected) {
     const moved =
       /stale info|non-fast-forward|fetch first|cannot lock|failed to lock|already exists|failed to update ref|incorrect old value/i;
+    if (/unable to migrate objects/i.test(`${rejected}\n${result.stderr}`)) {
+      return new SharedgraphError('store.conflict', 'The store could not take the push.', {
+        hint: 'Run the command again.',
+      });
+    }
     return moved.test(`${rejected}\n${result.stderr}`)
       ? new SharedgraphError('store.conflict', 'The store changed while publishing.')
       : new SharedgraphError(

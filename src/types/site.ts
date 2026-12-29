@@ -5,6 +5,8 @@ export type SiteState = 'published' | 'none' | 'unreadable';
 
 /** One project as the index of a site lists it. */
 export interface SiteProject {
+  /** Branches with a published graph, in a store with folders. The page shows the first. */
+  branches?: string[];
   /** Name inside the store. */
   project: string;
   /** Branch of the graph, or the one the store lists when there is none. */

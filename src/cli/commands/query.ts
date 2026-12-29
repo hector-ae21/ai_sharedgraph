@@ -13,6 +13,7 @@ import type {
   QueryContext,
   Store,
 } from '../../types/index.js';
+import type { Selection } from '../../sync/select.js';
 import type { Repository } from '../../query/repo.js';
 import { usage } from '../args.js';
 import { findEntry, findStore, notFoundHint, requireProject, requireStore } from '../shared.js';
@@ -44,19 +45,24 @@ async function withinFolder(context: CommandContext, root: string): Promise<stri
 }
 
 /**
- * The graph of a project: the copy held on this computer, or the one pulled
- * from its store, whose warnings are passed on. A held copy has to meet the
- * policy `require`. `hint` says what to do when there is none.
+ * The graph of a project: the copy held on this computer that `select` picks, or
+ * the one pulled from its store, whose warnings are passed on. A held copy has to
+ * meet the policy `require`. `hint` says what to do when there is none.
  */
 async function heldGraph(
   context: CommandContext,
   id: ProjectContext['id'],
   from: () => Promise<Store | null>,
-): Promise<{ found: (Pick<QueryContext, 'meta'> & { dir: string }) | null; hint: string }> {
-  const { assertTrusted, localGraph } = await import('../../sync/local.js');
-  const local = await localGraph(id);
-  if (local) assertTrusted(local, id, await readUserConfig());
-  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = local;
+  select: () => Promise<Selection>,
+): Promise<{
+  found: (Pick<QueryContext, 'meta'> & { dir: string }) | null;
+  hint: string;
+  note?: string;
+}> {
+  const { assertTrusted } = await import('../../sync/local.js');
+  let selected = await select();
+  if (selected.graph) assertTrusted(selected.graph, id, await readUserConfig());
+  let found: (Pick<QueryContext, 'meta'> & { dir: string }) | null = selected.graph;
   let hint = 'Build and publish one, or search the text of the project.';
   if (!found) {
     const store = await from();
@@ -64,12 +70,13 @@ async function heldGraph(
       const { pullGraph } = await import('../../sync/pull.js');
       const pulled = await pullGraph(id, { store });
       if (pulled?.warning) context.terminal.err(`warning: ${clean(pulled.warning)}`);
-      found = pulled;
+      if (pulled) selected = await select();
+      found = selected.graph ?? pulled;
     } else {
       hint = await notFoundHint();
     }
   }
-  return { found, hint };
+  return { found, hint, ...(selected.note ? { note: selected.note } : {}) };
 }
 
 /**
@@ -80,10 +87,21 @@ async function heldGraph(
 async function queryContext(
   context: CommandContext,
   name?: string,
-): Promise<{ query: QueryContext; checkout: Promise<Repository>; within: string | undefined }> {
+): Promise<{
+  query: QueryContext;
+  checkout: Promise<Repository>;
+  within: string | undefined;
+  note: string | undefined;
+}> {
   const project = await requireProject(context);
   const within = await withinFolder(context, project.root);
-  const { found, hint } = await heldGraph(context, project.id, () => findStore(project));
+  const { selectGraph } = await import('../../sync/select.js');
+  const { found, hint, note } = await heldGraph(
+    context,
+    project.id,
+    () => findStore(project),
+    () => selectGraph(project),
+  );
   if (!found) throw noGraph(project.id, hint);
   const [{ loadGraph }, { Repository }, { parseQuery }] = await Promise.all([
     import('../../query/graph.js'),
@@ -94,7 +112,17 @@ async function queryContext(
   const checkout = Repository.open(project.root, found.meta.commit, searched ? [searched] : []);
   checkout.catch(() => {});
   const graph = await loadGraph(found.dir);
-  return { query: { graph, meta: found.meta, project }, checkout, within };
+  return { query: { graph, meta: found.meta, project }, checkout, within, note };
+}
+
+/** The branch of the graph, for the data of an answer that says which graph it is. */
+function branchOf(meta: QueryContext['meta'], note?: string): { branch?: string } {
+  return note ? { branch: meta.branch } : {};
+}
+
+/** The text of an answer, after the line that says which graph it comes from. */
+function printed(text: string, note?: string): string[] {
+  return [...(note ? [note] : []), ...text.split('\n')];
 }
 
 /** Counts a question that was answered. */
@@ -141,8 +169,15 @@ async function groupMembers(
   for (const name of listed.filter((member) => member !== own)) {
     try {
       const id = parseRemote((config.projects[name] as ProjectEntry).url);
-      const { found } = await heldGraph(context, id, async () => store);
+      const { graphOfBranch } = await import('../../sync/select.js');
+      const { found, note } = await heldGraph(
+        context,
+        id,
+        async () => store,
+        () => graphOfBranch(id, project.branch),
+      );
       if (!found) throw noGraph(id, '');
+      if (note) context.terminal.err(`${clean(name)}: ${note}`);
       members.push({ project: name, meta: found.meta, graph: await loadGraph(found.dir) });
       await countUse(id, found.meta);
     } catch (error) {
@@ -171,7 +206,7 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
       const { args } = context;
       const limit = whole(context, 'limit', DEFAULT_LIMIT);
       const searched = name === 'callers' ? args.positionals[0] : undefined;
-      const { query, checkout, within } = await queryContext(context, searched);
+      const { query, checkout, within, note } = await queryContext(context, searched);
       const module = await import('../../query/calls.js');
       const options = {
         deep: args.flags.has('deep'),
@@ -183,7 +218,8 @@ function calls(name: 'callers' | 'calls', summary: string): Command {
       const answer = await module[name](query, target, options, checkout);
       await counted(name, query);
       const { printAnswer } = await import('../../query/print.js');
-      return { data: answer, lines: printAnswer(answer).split('\n') };
+      const graph = { ...answer.graph, ...branchOf(query.meta, note) };
+      return { data: { ...answer, graph }, lines: printed(printAnswer(answer), note) };
     },
   };
 }
@@ -212,7 +248,7 @@ export const impact: Command = {
     const limit = whole(context, 'limit', DEFAULT_LIMIT);
     const depth = whole(context, 'depth', DEFAULT_DEPTH);
     const target = context.args.positionals[0] as string;
-    const { query, checkout, within } = await queryContext(context, target);
+    const { query, checkout, within, note } = await queryContext(context, target);
     const name = context.args.values.get('group')?.[0];
     const group =
       name === undefined
@@ -223,7 +259,8 @@ export const impact: Command = {
     const answer = await module.impact(query, target, options, checkout);
     await counted('impact', query);
     const { printAnswer } = await import('../../query/print.js');
-    return { data: answer, lines: printAnswer(answer).split('\n') };
+    const graph = { ...answer.graph, ...branchOf(query.meta, note) };
+    return { data: { ...answer, graph }, lines: printed(printAnswer(answer), note) };
   },
 };
 
@@ -236,11 +273,12 @@ export const path: Command = {
   example: 'sharedgraph path main parseConfig',
   async run(context) {
     const [from, to] = context.args.positionals as [string, string];
-    const { query, checkout, within } = await queryContext(context);
+    const { query, checkout, within, note } = await queryContext(context);
     const { callPath } = await import('../../query/path.js');
     const answer = await callPath(query, from, to, checkout, within);
     await counted('path', query);
     const { printAnswer } = await import('../../query/print.js');
-    return { data: answer, lines: printAnswer(answer).split('\n') };
+    const graph = { ...answer.graph, ...branchOf(query.meta, note) };
+    return { data: { ...answer, graph }, lines: printed(printAnswer(answer), note) };
   },
 };

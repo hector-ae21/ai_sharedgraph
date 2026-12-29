@@ -5,7 +5,7 @@ import { notAllowed, scanBundle } from '../../src/security/secrets.js';
 import { openGitStore } from '../../src/storage/git-store.js';
 import { publishGraph } from '../../src/sync/publish.js';
 import type { SecretFinding } from '../../src/types/index.js';
-import { CONFIG, newStore } from '../storage/fixtures.js';
+import { FOLDERS, CONFIG, newStore } from '../storage/fixtures.js';
 import { gitIn, project } from '../support/sandbox.js';
 import { buildWith } from './fixtures.js';
 
@@ -112,5 +112,5 @@ test('a graph with a secret is not published until the place is allowed', async 
   await store.writeConfig({ ...config, allow: [finding!.fingerprint!] }, 'allow');
   assert.match(formatStoreConfig({ ...CONFIG, allow: [finding!.fingerprint!] }), /allow:/);
   await publishGraph(store, 'app', assigned);
-  assert.match(branches(), /refs\/heads\/graph\/app/);
+  assert.match(branches(), new RegExp(FOLDERS ? 'refs/heads/graphs' : 'refs/heads/graph/app'));
 });

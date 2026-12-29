@@ -7,10 +7,41 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+A store can keep every graph in one branch, and a graph for each protected branch of a project.
+Stores made by earlier versions keep working as they are until you move them with `migrate`;
+[Migrating](docs/migrating.md#from-10-to-11) says how.
+
+A store with `layout: folders` cannot be used by 1.0.x, which refuses it with `config.invalid`:
+`sharedgraph.yml: unknown key "layout"`. Update every computer and write every scheduled job again
+before you move a store.
+
 ### Added
 
+- `layout: folders` in `sharedgraph.yml`: every graph in the branch `graphs`, one folder for each
+  project and branch. A publish replaces only its folder, and reading one project does not download
+  the others when the server allows partial clone.
+- `migrate`: moves a store to that layout without building or signing again.
+- `branches` and `maxBranches` in `sharedgraph.yml`: a graph for each protected branch, or for the
+  branches named by name or pattern.
+- `add --branches`, `sync --keep-removed`, `pull --branch` and `remove --branch`. `--json` answers
+  name the branch, and `sync` has the states `removed` and `removable`.
+- Queries use the graph of the current branch, or of the published branch nearest to it, and say
+  which one.
 - `directory/sharedgraph`: the plugin with the skill only, without the session hook, for plugin
   directories that do not accept hooks.
+
+### Changed
+
+- `init` creates new stores with `layout: folders` and `branches: protected`. In them, the `README.md`
+  of the store lists the projects and links to their folders, without commits or counts.
+- `sync` writes the `README.md` of a store once for each run instead of once for each project.
+
+### Fixed
+
+- A push that a server rejects with "unable to migrate objects to permanent storage" is tried
+  again instead of failing.
 
 ## [1.0.1] - 2026-12-28
 

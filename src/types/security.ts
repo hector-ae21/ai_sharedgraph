@@ -74,6 +74,8 @@ export interface VerifyProblem {
 export interface VerifiedGraph {
   /** Name of the project in the store. */
   project: string;
+  /** Branch of the graph, in a store with folders. */
+  branch?: string;
   /** Commit of the graph, when it could be read. */
   commit?: string;
   /**

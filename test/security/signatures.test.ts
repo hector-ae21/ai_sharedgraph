@@ -12,7 +12,7 @@ import { publishGraph } from '../../src/sync/publish.js';
 import { pullGraph } from '../../src/sync/pull.js';
 import { verifyGraph } from '../../src/sync/verify.js';
 import type { SignaturePolicy, SigningConfig, UserConfig } from '../../src/types/index.js';
-import { CONFIG, newStore } from '../storage/fixtures.js';
+import { FOLDERS, copyGraph, CONFIG, newStore } from '../storage/fixtures.js';
 import { folder, gitIn, project } from '../support/sandbox.js';
 import { ID, buildWith, sshKey } from './fixtures.js';
 
@@ -93,12 +93,13 @@ test('an older signed graph that is put back is noticed', async () => {
   const { repository, store } = await setup();
   await configure({ key: trusted.path, signers, policy: 'require' });
   await publishGraph(store, 'app', await build());
-  const old = gitIn(repository, 'rev-parse', 'refs/heads/graph/app');
+  const ref = FOLDERS ? 'refs/heads/graphs' : 'refs/heads/graph/app';
+  const old = gitIn(repository, 'rev-parse', ref);
   await pullGraph(ID, { store });
   await publishGraph(store, 'app', await build(), { force: true });
   await pullGraph(ID, { store });
   const current = (await localGraph(ID))!.meta.builtAt;
-  gitIn(repository, 'update-ref', 'refs/heads/graph/app', old);
+  gitIn(repository, 'update-ref', ref, old);
   await assert.rejects(pullGraph(ID, { store }), { code: 'signature.replayed' });
   assert.equal((await localGraph(ID))!.meta.builtAt, current);
   assert.deepEqual(await problems(repository, { signers }), ['signature.replayed']);
@@ -114,7 +115,7 @@ test('a signed graph copied to another project is noticed', async () => {
   const store = await openGitStore(repository);
   await configure({ key: trusted.path, signers, policy: 'require' });
   await publishGraph(store, 'app', await build());
-  gitIn(repository, 'update-ref', 'refs/heads/graph/web', 'refs/heads/graph/app');
+  copyGraph(repository, 'app', 'web');
   const web = { ...ID, name: 'web', key: 'example.invalid/acme/web' };
   assert.equal(await pullGraph(web, { store }), null);
   const found = await verifyGraph(store, await store.readConfig(), user({ signers }), 'web');
