@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { storeDir } from '../../src/core/paths.js';
@@ -249,4 +249,32 @@ test('a server without partial fetch is read with a full one', async () => {
   await store.publish('web', bundle('web'), null);
   await store.fetch('web', join(folder(), 'copy'));
   assert.equal((await store.list()).length, 2);
+});
+
+test('a filtered store keeps a remote of its own, whatever the user configured', async (t) => {
+  const config = process.env.GIT_CONFIG_GLOBAL as string;
+  const elsewhere = join(folder(), 'elsewhere');
+  for (const remote of ['store', 'origin']) {
+    gitIn(folder(), 'config', '--file', config, `remote.${remote}.url`, elsewhere);
+    gitIn(folder(), 'config', '--file', config, `remote.${remote}.pushurl`, elsewhere);
+  }
+  t.after(() => {
+    for (const remote of ['store', 'origin']) {
+      gitIn(folder(), 'config', '--file', config, '--remove-section', `remote.${remote}`);
+    }
+  });
+  const { repository, store } = await storeWith({ app: url('app') });
+  const first = await store.publish('app', bundle('app'), null);
+  await (await openGitStore(repository)).publish('app', bundle('app', { branch: 'dev' }), null);
+
+  const local = `${storeDir(resolve(repository))}-graphs`;
+  rmSync(local, { recursive: true, force: true, maxRetries: 10 });
+
+  const again = await openGitStore(repository);
+  await again.publish('app', bundle('app', { commit: 'b'.repeat(40) }), first);
+  await again.fetch('app', join(folder(), 'copy'), undefined, undefined, 'dev');
+  const recorded = gitIn(local, 'config', '--local', '--get-regexp', '^remote\\.');
+  assert.match(recorded, /^remote\.sharedgraph-store\.promisor true$/m);
+  assert.doesNotMatch(recorded, /url|\//);
+  assert.equal(gitIn(local, 'for-each-ref', 'refs/remotes/sharedgraph-store/'), '');
 });

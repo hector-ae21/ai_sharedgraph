@@ -20,6 +20,11 @@ const MAX_BRANCH_BYTES = 64 * 1024 * 1024;
 const MAX_TRANSFER_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_PARTIAL_BYTES = 1024 * 1024 * 1024;
 const PARTIAL = 'blob:none';
+/**
+ * Remote of a partial repository. Git records a filtered fetch under the name of
+ * its remote and refuses a name that is a path, so the URL cannot be the name.
+ */
+const PROMISOR = 'sharedgraph-store';
 const MEASURE_EVERY_MS = 250;
 
 /** Object plumbing on the local bare repository of a store, and its exchange with the remote. */
@@ -32,6 +37,11 @@ export class Remote {
     private readonly bounded: boolean,
     private readonly partial: boolean = false,
   ) {}
+
+  /** What `fetch`, `push` and `ls-remote` are given. */
+  private get source(): string {
+    return this.partial ? PROMISOR : this.target;
+  }
 
   /**
    * Prepares the local bare repository of a store. It does not use the network.
@@ -146,7 +156,7 @@ export class Remote {
             '--quiet',
             '--no-tags',
             '--no-write-fetch-head',
-            this.target,
+            this.source,
             ...refspecs,
           ],
           this.partial
@@ -231,7 +241,7 @@ export class Remote {
           '-c',
           'fetch.negotiationAlgorithm=noop',
           'fetch',
-          this.target,
+          this.source,
           '--quiet',
           '--no-tags',
           '--no-write-fetch-head',
@@ -322,7 +332,7 @@ export class Remote {
           'push',
           '--porcelain',
           ...lease,
-          this.target,
+          this.source,
           `${commit ?? ''}:${ref}`,
         ],
         TRANSFER_TIMEOUT_MS,
@@ -337,7 +347,7 @@ export class Remote {
   }
 
   private async list(): Promise<Map<string, string>> {
-    const listed = await this.network(['ls-remote', this.target, 'refs/heads/*'], LIST_TIMEOUT_MS);
+    const listed = await this.network(['ls-remote', this.source, 'refs/heads/*'], LIST_TIMEOUT_MS);
     const found = new Map<string, string>();
     for (const line of listed.stdout.toString('utf8').split('\n')) {
       const match = /^([0-9a-f]{40,64})\trefs\/heads\/(.+)$/.exec(line.trim());
@@ -406,7 +416,8 @@ export class Remote {
   }
 
   private plumb(args: string[], options: RunOptions = {}): Promise<RunResult> {
-    return runGit([`--git-dir=${this.dir}`, ...args], options);
+    const named = this.partial ? ['-c', `remote.${PROMISOR}.url=${this.target}`] : [];
+    return runGit([`--git-dir=${this.dir}`, ...named, ...args], options);
   }
 
   private async checked(args: string[], options: RunOptions = {}): Promise<RunResult> {
