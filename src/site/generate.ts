@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { getAsset, isSea } from 'node:sea';
 import { fileURLToPath } from 'node:url';
 import { readUserConfig } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
@@ -150,11 +151,15 @@ async function collect(
   return { projects, warnings };
 }
 
-/** Writes the files of the page that are the same for every store. */
+/**
+ * Writes the files of the page that are the same for every store. An executable
+ * holds them as assets named `site/<name>`.
+ */
 async function copyAssets(folder: string): Promise<void> {
   for (const name of ASSETS) {
-    const from = fileURLToPath(new URL(`./client/${name}`, import.meta.url));
-    await copyFile(from, join(folder, 'assets', name));
+    const to = join(folder, 'assets', name);
+    if (isSea()) await writeFile(to, new Uint8Array(getAsset(`site/${name}`)));
+    else await copyFile(fileURLToPath(new URL(`./client/${name}`, import.meta.url)), to);
   }
 }
 

@@ -108,14 +108,103 @@ jobs:
             npm run test:unit
           '
 
+  executables:
+    name: executable ${{ matrix.os }}
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: scripts/executable-node-version${{ runner.os == 'Linux' && '-linux' || '' }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build:executable
+      - run: npm run test:executable
+      - name: The executable must run on systems without added libraries
+        if: runner.os == 'Linux'
+        run: node scripts/verify-linux.mjs
+
+      - name: Build the wheel
+        run: node python/build-wheel.mjs
+
+      - name: pip must install the wheel
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --volume "$PWD/build/wheels:/wheels:ro" \
+            python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f \
+            sh -c 'pip install --no-index --root-user-action=ignore /wheels/*.whl && sharedgraph --version'
+
+      - name: Chocolatey must install the package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $base = ([uri](Resolve-Path build/executables).Path).AbsoluteUri
+          Copy-Item "build/executables/sharedgraph-$version-windows-x64.zip" "build/executables/sharedgraph-$version-windows-arm64.zip"
+          node chocolatey/fill.mjs build/executables $base build/chocolatey
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco pack build/chocolatey/sharedgraph.nuspec --output-directory build/chocolatey
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          choco install sharedgraph --source build/chocolatey --version $version --ignore-dependencies --yes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installed = sharedgraph --version
+          if ($installed -ne $version) { throw "sharedgraph answered $installed" }
+
+  image:
+    name: container image
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      IMAGE: sharedgraph:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}
+      - run: node scripts/verify-image.mjs "$IMAGE"
+      - name: The image must build for every platform
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+
   # Single stable name for branch protection to require. Matrix job names
   # change whenever the matrix does, which makes them fragile as a required
   # check; this one never changes and only succeeds once every matrix entry, the
-  # coverage floor and the tests with the oldest Git did.
+  # coverage floor, the tests with the oldest Git, the executables and the image did.
   verify:
     name: CI complete
     if: always() && github.event_name == 'pull_request'
-    needs: [test, coverage, git-minimum]
+    needs: [test, coverage, git-minimum, executables, image]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -132,6 +221,14 @@ jobs:
           fi
           if [ "${{ needs.git-minimum.result }}" != "success" ]; then
             echo "::error::The tests with the oldest supported Git failed."
+            exit 1
+          fi
+          if [ "${{ needs.executables.result }}" != "success" ]; then
+            echo "::error::One or more executables failed."
+            exit 1
+          fi
+          if [ "${{ needs.image.result }}" != "success" ]; then
+            echo "::error::The container image check failed."
             exit 1
           fi
 

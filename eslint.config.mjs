@@ -3,10 +3,16 @@ import tsdoc from 'eslint-plugin-tsdoc';
 
 export default [
   {
-    ignores: ['dist/**', '.test-build/**', 'node_modules/**'],
+    ignores: ['dist/**', '.test-build/**', 'build/**', 'node_modules/**'],
   },
   {
-    files: ['src/**/*.ts', 'bin/**/*.js', 'scripts/**/*.mjs'],
+    files: [
+      'src/**/*.ts',
+      'bin/**/*.js',
+      'scripts/**/*.mjs',
+      'python/**/*.mjs',
+      'chocolatey/**/*.mjs',
+    ],
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 'latest',

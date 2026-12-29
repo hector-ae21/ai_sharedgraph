@@ -23,6 +23,8 @@ try {
     'CHANGELOG.md',
     'LICENSE',
     'README.md',
+    'bin/closed-pipe.js',
+    'bin/refusal.js',
     'bin/sharedgraph.js',
     'dist/cli/main.js',
     'dist/index.d.ts',
@@ -41,7 +43,9 @@ try {
 
   const forbidden = packagedPaths.filter(
     (path) =>
-      /^(?:\.(?!claude-plugin\/)[^/]*|directory|docs|scripts|src|test)(?:\/|$)/u.test(path) ||
+      /^(?:\.(?!claude-plugin\/)[^/]*|build|chocolatey|directory|docs|python|scripts|src|test)(?:\/|$)/u.test(
+        path,
+      ) ||
       /(?:^|\/)[^/]+\.test\.(?:d\.ts|js|js\.map)$/u.test(path) ||
       /(?:^|\/)tsconfig(?:\.[^/]*)?\.json$/u.test(path),
   );

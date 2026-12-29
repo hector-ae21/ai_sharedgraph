@@ -6,9 +6,9 @@ import ts from 'typescript';
 
 const defaultRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const root = resolve(process.argv[2] ?? defaultRoot);
-const codeRoots = ['src', 'bin', 'scripts'];
+const codeRoots = ['src', 'bin', 'scripts', 'python', 'chocolatey'];
 const codeExtensions = new Set(['.ts', '.js', '.mjs']);
-const ignoredDirectories = new Set(['.git', '.test-build', 'dist', 'node_modules']);
+const ignoredDirectories = new Set(['.git', '.test-build', 'build', 'dist', 'node_modules']);
 /** Folders of private working notes. A plugin folder and the settings of an agent are not. */
 const privateMarkers = [
   ['codex', ''],

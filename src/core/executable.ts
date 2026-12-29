@@ -1,5 +1,6 @@
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { isSea } from 'node:sea';
 
 /** How to start a program without a shell. */
 export interface Executable {
@@ -13,8 +14,10 @@ const SHIM_TARGET = /"%(?:~dp0|dp0%)\\?([^"%]+\.(?:exe|c?js|mjs))"/gi;
 
 /**
  * Finds a program on `PATH` in a form that runs without a shell. On Windows the
- * `.cmd` shim that npm writes is followed to the file it starts. Empty and
- * relative entries of `PATH` are ignored, so the current folder is never searched.
+ * `.cmd` shim that npm writes is followed to the file it starts. A JavaScript
+ * file runs with the Node.js of this process, or with the `node` on `PATH` in an
+ * executable of Sharedgraph. Empty and relative entries of `PATH` are ignored,
+ * so the current folder is never searched.
  *
  * @param name - Name of the program.
  * @returns How to start it, or `null` when it is not found.
@@ -89,8 +92,10 @@ function isRunnable(path: string): boolean {
   }
 }
 
-function node(file: string): Executable {
-  return { command: process.execPath, prefix: [file] };
+function node(file: string): Executable | null {
+  if (!isSea()) return { command: process.execPath, prefix: [file] };
+  const found = findExecutable('node');
+  return found && { command: found.command, prefix: [...found.prefix, file] };
 }
 
 function isFile(path: string): boolean {

@@ -7,10 +7,25 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-29
+
+### Added
+
+- A single executable for Linux, macOS and Windows, on x64 and arm64, attached to each GitHub
+  release. It needs no Node.js.
+- A container image, `ghcr.io/hector-ae21/sharedgraph` and `hectorarrechea/sharedgraph` on Docker
+  Hub, to query graphs and serve them over MCP.
+- The MCP server is listed in the MCP registry as `io.github.hector-ae21/sharedgraph`.
+
 ### Changed
 
 - `directory/sharedgraph` only holds the queries: publishing and checking a store are left to the
   full edition.
+
+### Fixed
+
+- A reader that closes the pipe early, as `head` does, no longer ends the command with an
+  `EPIPE` stack trace.
 
 ## [1.2.0] - 2026-12-29
 
