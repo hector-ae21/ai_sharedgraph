@@ -80,3 +80,19 @@ test('a job that can write packages installs no dependencies', () => {
   const image = job({ packages: 'write' }, 'npm ci --ignore-scripts');
   assert.match(policy({ publish, image }), /image: a job with packages: write must not run/);
 });
+
+test('a job may call a pinned workflow that only reads and receives no secrets', () => {
+  const uses = `owner/repository/.github/workflows/check.yml@${'a'.repeat(40)}`;
+  const call = { uses, permissions: { contents: 'read' } };
+  assert.equal(policy({ publish, call }), '');
+  const cases: [object, RegExp][] = [
+    [{ ...call, uses: uses.replace(/@.*/, '@main') }, /must use a complete commit SHA/],
+    [{ ...call, steps: [] }, /must not have steps/],
+    [{ uses }, /permissions must be an explicit mapping/],
+    [{ ...call, permissions: { contents: 'write' } }, /may only read/],
+    [{ ...call, secrets: 'inherit' }, /must not pass secrets/],
+  ];
+  for (const [rejected, expected] of cases) {
+    assert.match(policy({ publish, call: rejected }), expected);
+  }
+});

@@ -38,7 +38,7 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 A store can keep every graph in one branch, and a graph for each protected branch of a project.
 Stores made by earlier versions keep working as they are until you move them with `migrate`;
-[Migrating](docs/migrating.md#from-10-to-11) says how.
+[Migrating](docs/en/guides/move-to-one-branch.md) says how.
 
 A store with `layout: folders` cannot be used by 1.0.x, which refuses it with `config.invalid`:
 `sharedgraph.yml: unknown key "layout"`. Update every computer and write every scheduled job again
@@ -79,12 +79,12 @@ before you move a store.
 ## [1.0.0] - 2026-12-28
 
 The first stable version. Stores, graphs, configuration files, agent setups and scheduled jobs of
-every earlier version keep working. [Migrating to 1.0](docs/migrating.md) says what a person may
+every earlier version keep working. [Migrating to 1.0](docs/en/guides/update-from-0x.md) says what a person may
 have to do.
 
 ### Added
 
-- [Compatibility](docs/compatibility.md): what a 1.x version keeps, how formats move and which
+- [Compatibility](docs/en/reference/compatibility.md): what a 1.x version keeps, how formats move and which
   versions of Node.js, Git and the engines are supported.
 
 ### Changed
@@ -115,7 +115,7 @@ have to do.
   `formatStoreConfig`, `parseRemote`, `SharedgraphError`, `MODEL_POLICIES`,
   `DEFAULT_EXCLUDE` and the types they use and of `meta.json` and graphs. `readUserConfig`,
   `writeUserConfig`, `home`, `graphDir`, `currentProject`, `knownRoots`, `rememberRoot`
-  and the other types are gone; [Migrating](docs/migrating.md) says what to use.
+  and the other types are gone; [Migrating](docs/en/guides/update-from-0x.md) says what to use.
 
 ### Security
 

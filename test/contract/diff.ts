@@ -84,7 +84,7 @@ export function differences(before: Surface, after: Surface, path: string[] = []
 export function explain(changes: Change[]): string {
   const step = changes.some((change) => change.step === 'major') ? 'major' : 'minor';
   return [
-    `The public contract changed, which needs a ${step} version (docs/compatibility.md):`,
+    `The public contract changed, which needs a ${step} version (docs/en/reference/compatibility.md):`,
     ...changes.map((change) => `  [${change.step}] ${change.path}: ${change.what}`),
     'If it is intended, run `npm run contract:update`, review the diff of',
     'test/contract/contract.json and describe the change in CHANGELOG.md.',
