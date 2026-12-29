@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { folder } from '../support/sandbox.js';
@@ -39,6 +39,46 @@ test('the manifests name one plugin of the version of the package', () => {
   );
   assert.ok(read('hooks/hooks.json').includes('${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs'));
   assert.match(read('skills/sharedgraph/SKILL.md'), /^---\r?\nname: sharedgraph\r?\n/);
+});
+
+test('the edition for plugin directories holds the skill and no program', () => {
+  const root = 'directory/sharedgraph';
+  const files = readdirSync(resolve(root), { recursive: true, encoding: 'utf8' })
+    .filter((file) => statSync(resolve(root, file)).isFile())
+    .map((file) => file.replaceAll('\\', '/'))
+    .sort();
+  assert.deepEqual(files, [
+    '.claude-plugin/icon.png',
+    '.claude-plugin/plugin.json',
+    'LICENSE',
+    'README.md',
+    'skills/sharedgraph/SKILL.md',
+  ]);
+  for (const file of files) {
+    assert.match(file, /(?:\.(?:md|json|png)|(?:^|\/)LICENSE)$/);
+    if (file.endsWith('.png')) continue;
+    const text = read(`${root}/${file}`);
+    assert.doesNotMatch(text, /^#!/, file);
+    assert.doesNotMatch(text, /\$[A-Z_]*(KEY|TOKEN)|npm i|npm install|npx|curl/, file);
+  }
+  const plugin = json(`${root}/.claude-plugin/plugin.json`);
+  assert.deepEqual(Object.keys(plugin), [
+    'name',
+    'version',
+    'description',
+    'author',
+    'homepage',
+    'repository',
+    'license',
+    'keywords',
+  ]);
+  assert.equal(plugin['name'], 'sharedgraph');
+  assert.equal(plugin['version'], json('package.json')['version']);
+  const icon = readFileSync(resolve(root, '.claude-plugin/icon.png'));
+  assert.equal(icon.toString('latin1', 1, 4), 'PNG');
+  const [width, height] = [icon.readUInt32BE(16), icon.readUInt32BE(20)];
+  assert.equal(width, height);
+  assert.ok(width >= 512 && width <= 2048, `the icon is ${width} px wide`);
 });
 
 test('without the command the hook says so once a day', () => {

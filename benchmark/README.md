@@ -80,10 +80,10 @@ question, with the mean of its rounds, because the rounds of one question are no
 ## Limits
 
 - Response times are not published: other programs ran on the computer during the measurement.
-- The questions were written for this benchmark, by the authors of the tool, with the evidence
-  for each answer noted in the files. They are few, and about callers, callees, impact, paths,
-  locations and absences, which are not everything an agent is asked. One project, octoform, is
-  by the same author as the tool.
+- The questions were written for this benchmark, as part of the development of Sharedgraph, with
+  the evidence for each answer noted in the files. They are few, and about callers, callees,
+  impact, paths, locations and absences, which are not everything an agent is asked. One project,
+  octoform, is also mine.
 - A small number of projects and languages; another project can behave differently.
 - The intervals say how much the result depends on which questions were drawn from these.
   They say nothing about other projects or kinds of question.

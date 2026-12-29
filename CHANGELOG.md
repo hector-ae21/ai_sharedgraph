@@ -7,6 +7,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `directory/sharedgraph`: the plugin with the skill only, without the session hook, for plugin
+  directories that do not accept hooks.
+
 ## [1.0.1] - 2026-12-28
 
 ### Fixed
