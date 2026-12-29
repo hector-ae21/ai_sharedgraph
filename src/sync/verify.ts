@@ -57,6 +57,7 @@ function idOf(config: StoreConfig, name: string): ProjectId | null {
  * @param config - Its configuration.
  * @param user - The configuration of the user.
  * @param name - Name of the project inside the store.
+ * @param branch - In a store with folders, the branch of the graph.
  * @returns What was found, or `null` when no graph is published under that name.
  * @throws {@link SharedgraphError} `store.*`.
  */
@@ -65,30 +66,37 @@ export async function verifyGraph(
   config: StoreConfig,
   user: UserConfig,
   name: string,
+  branch?: string,
 ): Promise<VerifiedGraph | null> {
-  if (!(await store.find(name))) return null;
+  if (!(await store.find(name, branch))) return null;
   const work = join(home(), 'work', `verify-${randomBytes(4).toString('hex')}`);
   await mkdir(work, PRIVATE_FOLDER);
   const problems: VerifyProblem[] = [];
   let commit: string | undefined;
   let signer = 'unchecked';
   try {
-    await store.fetch(name, join(work, 'g'), async (dir, meta) => {
-      commit = meta.commit;
-      const listed = idOf(config, name);
-      if (listed && listed.key !== meta.project.key) {
-        problems.push({
-          code: 'graph.project',
-          detail: `The graph is of ${clean(meta.project.key)}, and the store lists ${clean(listed.key)}.`,
-        });
-      }
-      const checked = await signature(dir, meta, listed ?? meta.project, config, user);
-      signer = checked.signer;
-      problems.push(...checked.problems);
-      for (const secret of notAllowed(await scanBundle(dir, name), config.allow)) {
-        problems.push({ code: 'secrets.found', detail: describeSecret(secret), secret });
-      }
-    });
+    await store.fetch(
+      name,
+      join(work, 'g'),
+      async (dir, meta) => {
+        commit = meta.commit;
+        const listed = idOf(config, name);
+        if (listed && listed.key !== meta.project.key) {
+          problems.push({
+            code: 'graph.project',
+            detail: `The graph is of ${clean(meta.project.key)}, and the store lists ${clean(listed.key)}.`,
+          });
+        }
+        const checked = await signature(dir, meta, listed ?? meta.project, config, user);
+        signer = checked.signer;
+        problems.push(...checked.problems);
+        for (const secret of notAllowed(await scanBundle(dir, name), config.allow)) {
+          problems.push({ code: 'secrets.found', detail: describeSecret(secret), secret });
+        }
+      },
+      undefined,
+      branch,
+    );
   } catch (error) {
     if (!(error instanceof SharedgraphError)) {
       const reason = error instanceof Error ? clean(error.message) : 'unexpected failure';
@@ -104,5 +112,11 @@ export async function verifyGraph(
   } finally {
     await rm(work, { recursive: true, force: true }).catch(() => {});
   }
-  return { project: name, ...(commit ? { commit } : {}), signer, problems };
+  return {
+    project: name,
+    ...(branch === undefined ? {} : { branch }),
+    ...(commit ? { commit } : {}),
+    signer,
+    problems,
+  };
 }

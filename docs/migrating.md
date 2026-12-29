@@ -1,4 +1,30 @@
-# Migrating to 1.0
+# Migrating
+
+## From 1.0 to 1.1
+
+Nothing has to be converted. A store made by 1.0 keeps a branch for each graph and every command
+works on it as before. New stores, made with `init` by 1.1, keep every graph in one branch.
+
+To move a store, and to keep a graph of each protected branch:
+
+1. Update Sharedgraph on every computer that uses the store. 1.0.x cannot use a moved store: it
+   fails with `config.invalid`, `sharedgraph.yml: unknown key "layout"`.
+2. See what would change, then move it:
+
+   ```bash
+   sharedgraph migrate <store-url> --dry-run
+   sharedgraph migrate <store-url>                        # or --branches protected
+   ```
+
+   The graphs are copied as they are, checked to be the same bytes and only then are the
+   `graph/<project>` branches deleted; `--keep-branches` leaves them. A graph published while the
+   command runs is not lost. It can be stopped and run again.
+3. Write the scheduled job again, so that it installs 1.1: `sharedgraph init <store-url> --ci github`
+   (or `gitlab`, `gitea`).
+
+Local copies keep working. Run `pull` to bring the graphs of other branches.
+
+## From 0.x to 1.0
 
 Nothing has to be converted. Stores, published graphs, local copies, `sharedgraph.yml`,
 `config.yml`, the entries `setup` added to coding agents and the jobs `init --ci` wrote, by any
@@ -8,7 +34,7 @@ version from 0.1.0, keep working.
 npm install --global sharedgraph@1
 ```
 
-## What you may have to do
+### What you may have to do
 
 - **Git.** 2.38 or newer is required. Check with `git --version`.
 - **Scheduled job.** It keeps installing the version that wrote it. To move it to 1.0, run

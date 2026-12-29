@@ -4,6 +4,7 @@ import { build } from './build.js';
 import { doctor } from './doctor.js';
 import { sessionStart } from './hook.js';
 import { init } from './init.js';
+import { migrate } from './migrate.js';
 import { publish } from './publish.js';
 import { pull } from './pull.js';
 import { remove } from './remove.js';
@@ -23,6 +24,7 @@ import { site } from './site.js';
 export const commands: readonly Command[] = [
   setup,
   init,
+  migrate,
   add,
   remove,
   groupList,

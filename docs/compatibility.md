@@ -12,7 +12,7 @@ what a version of the 1.x line promises to keep and what may change at any time.
 | Error codes | The codes of failures, such as `graph.missing`, those of `verify`, and `unexpected` |
 | `--json` answers | Keys, types and units. Sizes are in bytes and dates are ISO 8601; `ms`, `Usd` and `Days` in a key name its unit |
 | MCP | Tool names, their arguments and annotations, and the protocol revisions answered |
-| Files | `sharedgraph.yml`, `config.yml`, `meta.json`, `graph.json.gz`, the `build.json` of a measurement, the names of the files of a graph, the `graph/<project>` branches of a store and the [JSON schemas](../schemas) |
+| Files | `sharedgraph.yml`, `config.yml`, `meta.json`, `graph.json.gz`, the `build.json` of a measurement, the names of the files of a graph, the branches of a store that hold graphs and the [names of their folders](#where-a-store-keeps-graphs), and the [JSON schemas](../schemas) |
 | Library | The names and types that `import ... from 'sharedgraph'` gives |
 | Environment | `SHAREDGRAPH_HOME`, `SHAREDGRAPH_SIGNING_KEY` and, in a scheduled job, `SHAREDGRAPH_READ_TOKEN`, `SHAREDGRAPH_STORE_TOKEN` and `SHAREDGRAPH_SIGNING_KEY` |
 | Coding agents | The command `hook session-start` and the MCP server entry that `setup` writes |
@@ -36,6 +36,24 @@ The exception is `mcp`, whose output is the protocol.
 
 The list is stored in [`test/contract/contract.json`](../test/contract/contract.json), and a test
 fails when the code stops matching it.
+
+## Where a store keeps graphs
+
+Without `layout`, a store has a branch `graph/<project>` for each graph, as every 1.x version wrote
+it. With `layout: folders`, added in 1.1, every graph is in the branch `graphs`, at
+`<project folder>/<branch folder>/`.
+
+- The **project folder** is the path of the project below `owner`, its groups included, ending in
+  the name the store gives it. A project of another owner or host, or a store without `owner`, uses
+  `<host>/<owner>/.../<name>`. Every segment is in lower case, and what Windows does not allow is
+  replaced or escaped.
+- The **branch folder** is `@` and the branch, with every byte outside `A-Z a-z 0-9 . _ + -` written
+  as `~` and two hex digits. A branch with capitals ends in `^` when all its letters are capitals,
+  otherwise in `^` and a hex mask of which letters are. `@main`, `@release~2f1.0.0` and
+  `@MOODLE_405_STABLE^` are examples.
+
+The keys `layout`, `owner`, `branches` and `maxBranches` of `sharedgraph.yml` are new in 1.1, and
+1.0.x refuses a file that has them.
 
 ## What is not stable
 
@@ -62,7 +80,7 @@ These numbers only change in a major version.
   it. The changelog says so when it happens.
 - A graph with a higher `formatVersion` is refused with `graph.version`, and `publish` and `sync`
   do not write over it.
-- Every 1.x version reads what 0.1.0 and later wrote. See [Migrating to 1.0](migrating.md).
+- Every 1.x version reads what 0.1.0 and later wrote. See [Migrating](migrating.md).
 
 ## Supported versions
 

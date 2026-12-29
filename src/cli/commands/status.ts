@@ -15,6 +15,8 @@ interface Published {
   commit: string | null;
   problem?: ErrorCode;
   line: string;
+  /** The published branches, in a store with folders. */
+  branches?: { branch: string; commit: string | null }[];
   /** The command that gets a graph for a project that has none here. */
   next: string;
 }
@@ -26,7 +28,7 @@ const PULL = 'sharedgraph pull';
 const DOCTOR = 'sharedgraph doctor';
 
 /** What the store holds for a project. A store that cannot be read is an answer, not a failure. */
-async function published(project: ProjectContext): Promise<Published> {
+async function published(project: ProjectContext, branch?: string): Promise<Published> {
   let url: string | null = null;
   try {
     const store = await findStore(project);
@@ -34,8 +36,21 @@ async function published(project: ProjectContext): Promise<Published> {
       return { url, commit: null, line: 'store: none found', next: INIT };
     }
     url = store.url;
-    const entry = findEntry(await store.readConfig(), project.id);
-    const graph = await store.find(entry?.name ?? project.id.name);
+    const config = await store.readConfig();
+    const entry = findEntry(config, project.id);
+    const name = entry?.name ?? project.id.name;
+    const all = config.layout === 'folders' ? await store.graphs(name) : [];
+    const branches = all.map((found) => ({
+      branch: found.branch as string,
+      commit: found.meta?.commit ?? null,
+    }));
+    const graph =
+      config.layout === 'folders'
+        ? (all.find((found) => found.branch === branch) ?? all[0] ?? null)
+        : await store.find(name);
+    const extra = config.layout === 'folders' ? { branches } : {};
+    const of =
+      config.layout === 'folders' && graph ? ` of branch ${clean(graph.branch ?? '')}` : '';
     const missing = entry ? BUILD : ADD;
     if (!graph) return { url, commit: null, line: `store: ${url} has no graph yet`, next: missing };
     if (!graph.meta) {
@@ -46,6 +61,7 @@ async function published(project: ProjectContext): Promise<Published> {
         problem,
         line: `store: the published graph cannot be read (${problem})`,
         next: missing,
+        ...extra,
       };
     }
     const { commit, project: owner } = graph.meta;
@@ -53,10 +69,10 @@ async function published(project: ProjectContext): Promise<Published> {
       const line = entry
         ? `store: ${url} has a graph of the old address ${clean(owner.key)}; build and publish it again`
         : `store: ${url} has no graph of this project`;
-      return { url, commit: null, problem: 'graph.missing', line, next: missing };
+      return { url, commit: null, problem: 'graph.missing', line, next: missing, ...extra };
     }
     const next = entry ? PULL : ADD;
-    return { url, commit, line: `store: ${url} has ${shortCommit(commit)}`, next };
+    return { url, commit, line: `store: ${url} has ${shortCommit(commit)}${of}`, next, ...extra };
   } catch (error) {
     if (!(error instanceof SharedgraphError)) throw error;
     const { code } = error;
@@ -74,10 +90,10 @@ export const status: Command = {
   example: 'sharedgraph status',
   async run(context) {
     const project = await requireProject(context);
-    const { localGraph } = await import('../../sync/local.js');
-    const local = await localGraph(project.id);
+    const { selectGraph } = await import('../../sync/select.js');
+    const { graph: local, note } = await selectGraph(project);
     const head = `project: ${project.id.key} at ${shortCommit(project.head)}`;
-    const { line, next, ...store } = await published(project);
+    const { line, next, ...store } = await published(project, local?.meta.branch);
     if (!local) {
       return {
         data: { project: project.id, head: project.head, graph: null, store },
@@ -105,6 +121,7 @@ export const status: Command = {
       lines: [
         head,
         `graph: ${shortCommit(meta.commit)} (${age}), built ${meta.builtAt}`,
+        ...(note ? [note] : []),
         `engine: ${meta.engine.id} ${meta.engine.version}, model ${meta.model}`,
         `size: ${plural(meta.counts.nodes, 'node')}, ${plural(meta.counts.edges, 'edge')}`,
         builtHere ? 'built here' : `fetched: ${fetchedAt}`,

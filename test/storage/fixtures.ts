@@ -7,8 +7,12 @@ import { prepareGitStore } from '../../src/storage/git-store.js';
 import type { Engine, GraphMeta, StoreConfig } from '../../src/types/index.js';
 import { folder, gitIn } from '../support/sandbox.js';
 
+/** Whether the suites that use a store run it with folders. */
+export const FOLDERS = process.env.SHAREDGRAPH_TEST_LAYOUT === 'folders';
+
 export const CONFIG: StoreConfig = {
   version: 1,
+  ...(FOLDERS ? { layout: 'folders' as const } : {}),
   defaults: { engine: 'graphify', model: 'none', exclude: [] },
   projects: { app: { url: 'https://example.invalid/acme/app.git', branch: 'main' } },
 };
@@ -78,17 +82,21 @@ export function meta(files: Record<string, Buffer>): GraphMeta {
 
 export const GRAPH = gzipSync('{"nodes":[],"links":[]}');
 
-/** Writes a graph branch with any entries, bypassing the checks of the store. */
+/**
+ * Writes a graph with any entries, bypassing the checks of the store: the branch
+ * of the project, or in a store with folders its folder of `main`.
+ */
 export function forge(
   repository: string,
   project: string,
   entries: { name: string; content: Buffer | string; mode?: string }[],
 ): void {
-  const plumb = (args: string[], input: Buffer | string): string =>
+  const plumb = (args: string[], input: Buffer | string = ''): string =>
     execFileSync('git', args, {
       cwd: repository,
       input,
       encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
         GIT_AUTHOR_NAME: 'Test',
@@ -102,6 +110,65 @@ export function forge(
     return `${mode} blob ${sha}\t${name}\0`;
   });
   const tree = plumb(['mktree', '-z'], lines.join(''));
-  const commit = plumb(['commit-tree', tree, '-m', 'forged'], '');
-  plumb(['update-ref', `refs/heads/graph/${project}`, commit], '');
+  if (!FOLDERS) {
+    const commit = plumb(['commit-tree', tree, '-m', 'forged']);
+    plumb(['update-ref', `refs/heads/graph/${project}`, commit]);
+    return;
+  }
+  const nest = (parent: string | null, [name = '', ...rest]: string[]): string => {
+    const found = parent ? plumb(['ls-tree', '-z', parent]).split('\0').filter(Boolean) : [];
+    const others = found.filter((line) => line.slice(line.indexOf('\t') + 1) !== name);
+    const child = found.find((line) => line.slice(line.indexOf('\t') + 1) === name);
+    const inner = rest.length ? nest(child?.split(/[ \t]/)[2] ?? null, rest) : tree;
+    return plumb(['mktree', '-z'], [...others, `040000 tree ${inner}\t${name}`, ''].join('\0'));
+  };
+  let tip: string | null = null;
+  try {
+    tip = plumb(['rev-parse', '--verify', '--quiet', 'refs/heads/graphs']);
+  } catch {
+    tip = null;
+  }
+  const root = nest(tip, ['example.invalid', 'acme', project, '@main']);
+  plumb(['update-ref', 'refs/heads/graphs', plumb(['commit-tree', root, '-m', 'forged'])]);
+}
+
+/** The refs that hold graphs, as a pattern of a hook. */
+export const GRAPH_REFS = FOLDERS ? 'refs/heads/graphs' : 'refs/heads/graph/*';
+
+/** What names the graph of a project of `example.invalid/acme` in a repository. */
+export function graphRef(project: string): string {
+  return FOLDERS ? `graphs:example.invalid/acme/${project}/@main` : `graph/${project}`;
+}
+
+/** The projects that have a graph in a store, ordered. */
+export function held(repository: string): string[] {
+  if (FOLDERS) {
+    return gitIn(repository, 'ls-tree', '-r', '--name-only', 'graphs')
+      .split('\n')
+      .filter((path) => path.endsWith('/meta.json'))
+      .map((path) => path.split('/').at(-3) as string)
+      .sort();
+  }
+  return gitIn(repository, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/graph/*')
+    .split('\n')
+    .filter(Boolean)
+    .map((ref) => ref.slice('graph/'.length));
+}
+
+/** Puts the graph of one project in the place of that of another, as a push by hand would. */
+export function copyGraph(repository: string, from: string, to: string): void {
+  if (!FOLDERS) {
+    gitIn(repository, 'update-ref', `refs/heads/graph/${to}`, `refs/heads/graph/${from}`);
+    return;
+  }
+  const names = ['meta.json', 'meta.json.sig', 'graph.json.gz', 'report.md'];
+  const entries = names.flatMap((name) => {
+    try {
+      const path = `${graphRef(from)}/${name}`;
+      return [{ name, content: execFileSync('git', ['show', path], { cwd: repository }) }];
+    } catch {
+      return [];
+    }
+  });
+  forge(repository, to, entries);
 }

@@ -6,20 +6,33 @@
   "additionalProperties": false,
   "required": ["version"],
   "properties": {
-    "version": { "const": 1 },
+    "version": {
+      "const": 1
+    },
     "defaults": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "engine": { "$ref": "#/$defs/engine" },
-        "model": { "$ref": "#/$defs/model" },
-        "exclude": { "$ref": "#/$defs/exclude" }
+        "engine": {
+          "$ref": "#/$defs/engine"
+        },
+        "model": {
+          "$ref": "#/$defs/model"
+        },
+        "exclude": {
+          "$ref": "#/$defs/exclude"
+        }
       }
     },
-    "signatures": { "enum": ["off", "warn", "require"] },
+    "signatures": {
+      "enum": ["off", "warn", "require"]
+    },
     "allow": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^sg1-[0-9a-f]{32}$" }
+      "items": {
+        "type": "string",
+        "pattern": "^sg1-[0-9a-f]{32}$"
+      }
     },
     "groups": {
       "type": "object",
@@ -28,7 +41,9 @@
       },
       "additionalProperties": {
         "type": "array",
-        "items": { "type": "string" },
+        "items": {
+          "type": "string"
+        },
         "uniqueItems": true
       }
     },
@@ -42,18 +57,84 @@
         "additionalProperties": false,
         "required": ["url", "branch"],
         "properties": {
-          "url": { "type": "string", "minLength": 1 },
-          "branch": { "type": "string", "minLength": 1 },
-          "engine": { "$ref": "#/$defs/engine" },
-          "model": { "$ref": "#/$defs/model" },
-          "exclude": { "$ref": "#/$defs/exclude" }
+          "url": {
+            "type": "string",
+            "minLength": 1
+          },
+          "branch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine": {
+            "$ref": "#/$defs/engine"
+          },
+          "model": {
+            "$ref": "#/$defs/model"
+          },
+          "exclude": {
+            "$ref": "#/$defs/exclude"
+          },
+          "branches": {
+            "$ref": "#/$defs/branches"
+          },
+          "maxBranches": {
+            "$ref": "#/$defs/maxBranches"
+          }
         }
       }
+    },
+    "layout": {
+      "const": "folders"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^[^/\\s]+(?:/[^/\\s]+)+$"
+    },
+    "branches": {
+      "$ref": "#/$defs/branches"
+    },
+    "maxBranches": {
+      "$ref": "#/$defs/maxBranches"
     }
   },
   "$defs": {
-    "engine": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-    "model": { "enum": ["none", "local", "gemini", "claude"] },
-    "exclude": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+    "engine": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "model": {
+      "enum": ["none", "local", "gemini", "claude"]
+    },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "branches": {
+      "oneOf": [
+        {
+          "const": "protected"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "maxBranches": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    }
+  },
+  "dependentRequired": {
+    "owner": ["layout"],
+    "branches": ["layout"],
+    "maxBranches": ["layout"]
   }
 }

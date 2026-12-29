@@ -37,7 +37,7 @@ import { buildGraph } from '../../src/sync/build.js';
 import { publishGraph } from '../../src/sync/publish.js';
 import type { ImpactAnswer } from '../../src/types/index.js';
 import { context, graph, lines, OPTIONS } from '../query/fixtures.js';
-import { CONFIG, fakeEngine, forge, meta, newStore } from '../storage/fixtures.js';
+import { FOLDERS, CONFIG, fakeEngine, forge, meta, newStore } from '../storage/fixtures.js';
 import { cli, storeOf, urlOf } from '../sync/fixtures.js';
 import { folder, gitIn, project } from '../support/sandbox.js';
 import { buildWith, sshKey } from './fixtures.js';
@@ -430,29 +430,38 @@ test('under require, a copy that was not verified is not used', async () => {
 const held = (path: string): string[] =>
   existsSync(path) ? readdirSync(path, { recursive: true }).map(String) : [];
 
-test('a store that sends too much is refused and nothing of it is kept', async () => {
-  const store = await newStore();
-  const noise = Buffer.alloc(70 * 1024 * 1024);
-  for (let at = 0; at < noise.length; at += 4) noise.writeUInt32LE((at * 2654435761) >>> 0, at);
-  const { randomFillSync } = await import('node:crypto');
-  randomFillSync(noise);
-  forge(store, 'app', [{ name: 'graph.json.gz', content: noise }]);
-  const opened = await openGitStore(store);
-  await assert.rejects(opened.list(), { code: 'git.failed' });
-  assert.deepEqual(held(storeDir(store)), []);
-});
+test(
+  'a store that sends too much is refused and nothing of it is kept',
+  { skip: FOLDERS && 'a limit of the layout with branches' },
+  async () => {
+    const store = await newStore();
+    const noise = Buffer.alloc(70 * 1024 * 1024);
+    for (let at = 0; at < noise.length; at += 4) noise.writeUInt32LE((at * 2654435761) >>> 0, at);
+    const { randomFillSync } = await import('node:crypto');
+    randomFillSync(noise);
+    forge(store, 'app', [{ name: 'graph.json.gz', content: noise }]);
+    const opened = await openGitStore(store);
+    await assert.rejects(opened.list(), { code: 'git.failed' });
+    assert.deepEqual(held(storeDir(store)), []);
+  },
+);
 
-test('a store with too many graph branches is refused', async () => {
-  const store = await newStore();
-  const head = gitIn(store, 'rev-parse', 'main');
-  execFileSync('git', ['update-ref', '--stdin'], {
-    cwd: store,
-    input: Array.from({ length: 2001 }, (_, at) => `create refs/heads/graph/p${at} ${head}\n`).join(
-      '',
-    ),
-  });
-  await assert.rejects((await openGitStore(store)).list(), { code: 'git.failed' });
-});
+test(
+  'a store with too many graph branches is refused',
+  { skip: FOLDERS && 'a limit of the layout with branches' },
+  async () => {
+    const store = await newStore();
+    const head = gitIn(store, 'rev-parse', 'main');
+    execFileSync('git', ['update-ref', '--stdin'], {
+      cwd: store,
+      input: Array.from(
+        { length: 2001 },
+        (_, at) => `create refs/heads/graph/p${at} ${head}\n`,
+      ).join(''),
+    });
+    await assert.rejects((await openGitStore(store)).list(), { code: 'git.failed' });
+  },
+);
 
 test('one hostile branch does not stop the check of the others', async () => {
   const store = await storeOf(['app', 'deep']);

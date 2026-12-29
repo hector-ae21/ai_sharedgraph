@@ -8,7 +8,7 @@ import { openGitStore, takeWarnings } from '../../src/storage/git-store.js';
 import { buildGraph } from '../../src/sync/build.js';
 import { publishGraph } from '../../src/sync/publish.js';
 import type { SyncOutcome } from '../../src/types/index.js';
-import { fakeEngine } from '../storage/fixtures.js';
+import { FOLDERS, GRAPH_REFS, fakeEngine, graphRef } from '../storage/fixtures.js';
 import { gitIn, project } from '../support/sandbox.js';
 import { cli, fakeGraphify, hosted, redirect, refuse, storeOf, urlOf } from './fixtures.js';
 
@@ -56,7 +56,7 @@ test('sync publishes what moved and nothing else', async () => {
   const published = refs(store);
   const again = await cli(['sync', store]);
   assert.equal(again.code, 0, again.err);
-  assert.match(again.out, /^current one [0-9a-f]{10}\ncurrent two /);
+  assert.match(again.out, /^current one (main )?[0-9a-f]{10}\ncurrent two /);
   assert.match(again.out, /2 projects: 0 published, 2 up to date, 0 failed$/);
   assert.equal(refs(store), published);
   assert.equal(graphify.runs(), 2);
@@ -94,32 +94,38 @@ test('--full publishes again what did not move', async () => {
     third: 'current',
   });
 
-  const before = gitIn(store, 'rev-parse', 'graph/third');
+  const before = gitIn(store, 'rev-parse', graphRef('third'));
   const some = await sync([store, '--full', '--only', 'first', '--only', 'second', '--max', '1']);
   assert.equal(some.code, 0, some.err);
   assert.deepEqual(some.states, { first: 'published', second: 'published' });
   assert.equal(graphify.runs(), built + 2);
-  assert.equal(gitIn(store, 'rev-parse', 'graph/third'), before);
+  assert.equal(gitIn(store, 'rev-parse', graphRef('third')), before);
 
   const all = await sync([store, '--full', '--max', '3']);
   assert.deepEqual(all.states, { first: 'published', second: 'published', third: 'published' });
-  assert.notEqual(gitIn(store, 'rev-parse', 'graph/third'), before);
+  assert.notEqual(gitIn(store, 'rev-parse', graphRef('third')), before);
 });
 
-test('a README that cannot be updated is reported under each project', async () => {
-  hosted('left');
-  hosted('right');
-  const store = await storeOf(['left', 'right']);
-  refuse(store, 'refs/heads/main');
-  const result = await sync([store]);
-  assert.equal(result.code, 0, result.err);
-  for (const { project: name, warnings } of result.projects) {
-    assert.equal(warnings?.length, 1, name);
-  }
-  assert.equal(result.err.match(/^warning: (left|right): .*README was not updated/gm)?.length, 2);
-});
+const NO_README = FOLDERS && 'publishing does not write the README of a store with folders';
 
-test('a warning belongs to the project that caused it', async () => {
+test(
+  'a README that cannot be updated is reported under each project',
+  { skip: NO_README },
+  async () => {
+    hosted('left');
+    hosted('right');
+    const store = await storeOf(['left', 'right']);
+    refuse(store, 'refs/heads/main');
+    const result = await sync([store]);
+    assert.equal(result.code, 0, result.err);
+    for (const { project: name, warnings } of result.projects) {
+      assert.equal(warnings?.length, 1, name);
+    }
+    assert.equal(result.err.match(/^warning: (left|right): .*README was not updated/gm)?.length, 2);
+  },
+);
+
+test('a warning belongs to the project that caused it', { skip: NO_README }, async () => {
   const repository = await storeOf(['a', 'b']);
   refuse(repository, 'refs/heads/main');
   const store = await openGitStore(repository);
@@ -219,7 +225,7 @@ test('one project that fails does not stop the others', async () => {
 test('a store that refuses the push fails that project', async () => {
   hosted('refused');
   const store = await storeOf(['refused']);
-  refuse(store, 'refs/heads/graph/*');
+  refuse(store, GRAPH_REFS);
   const result = await sync([store]);
   assert.equal(result.code, 1);
   assert.match(result.projects[0]?.error ?? '', /^store\.denied: /);

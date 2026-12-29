@@ -17,10 +17,15 @@ function without(groups: StoreConfig['groups'], project: string): StoreConfig['g
 
 export const remove: Command = {
   name: 'remove',
-  usage: 'remove <project> [--keep-graph] [--dry-run]',
+  usage: 'remove <project> [--branch <name>] [--keep-graph] [--dry-run]',
   summary: 'Take a project off its store and delete its graph',
   options: {
     'keep-graph': { type: 'boolean', help: 'Leave the published graph in the store' },
+    branch: {
+      type: 'string',
+      value: '<name>',
+      help: 'Delete only the graph of this branch and keep the project listed',
+    },
     'dry-run': { type: 'boolean', help: 'Show what would be removed and change nothing' },
   },
   positionals: [1, 1],
@@ -29,20 +34,31 @@ export const remove: Command = {
     const { args, terminal } = context;
     const name = args.positionals[0] as string;
     if (!isProjectName(name)) throw usage('The project name is not valid.');
+    const only = args.values.get('branch')?.[0];
+    const keep = args.flags.has('keep-graph');
+    if (only !== undefined && keep) throw usage('Give --branch or --keep-graph, not both.');
     const store = await requireStore(await requireProject(context));
     const config = await store.readConfig();
+    const folders = config.layout === 'folders';
     const listed = Object.hasOwn(config.projects, name);
-    const graph = await store.find(name);
-    const keep = args.flags.has('keep-graph');
-    if (!listed && (keep || !graph)) {
+    const all = await store.graphs(name);
+    const graphs = only === undefined ? all : all.filter((graph) => graph.branch === only);
+    if (only !== undefined && !graphs.length) {
+      throw new SharedgraphError(
+        'graph.missing',
+        `No graph of ${name} is published for the branch ${clean(only)}.`,
+      );
+    }
+    if (!listed && (keep || !graphs.length)) {
       throw new SharedgraphError('project.unknown', `The store does not list ${name}.`, {
         hint: 'Name it as sharedgraph.yml does.',
       });
     }
     const dryRun = args.flags.has('dry-run');
-    const deleted = graph !== null && !keep;
+    const unlisted = listed && only === undefined;
+    const deleted = graphs.length > 0 && !keep;
     if (!dryRun) {
-      if (listed) {
+      if (unlisted) {
         const projects = Object.fromEntries(
           Object.entries(config.projects).filter(([other]) => other !== name),
         );
@@ -52,17 +68,31 @@ export const remove: Command = {
         else delete next.groups;
         await store.writeConfig(next, `remove ${name}`);
       }
-      if (deleted) await store.remove(name, graph.revision);
+      if (deleted) {
+        for (const graph of graphs) await store.remove(name, graph.revision, graph.branch);
+      }
       const { takeWarnings } = await import('../../storage/git-store.js');
       for (const warning of takeWarnings(store, name)) terminal.err(`warning: ${clean(warning)}`);
     }
+    const branches = folders ? graphs.map((graph) => graph.branch as string) : null;
+    const of = branches?.length ? ` (${branches.map(clean).join(', ')})` : '';
+    const graphsOf = branches && branches.length > 1 ? 'graphs' : 'graph';
     const parts = [
-      ...(listed ? [`${dryRun ? 'Would remove' : 'Removed'} ${name} from the list`] : []),
-      ...(deleted ? [`${dryRun ? 'Would delete' : 'Deleted'} the graph of ${name}`] : []),
-      ...(graph && keep ? [`The graph of ${name} stays in the store`] : []),
+      ...(unlisted ? [`${dryRun ? 'Would remove' : 'Removed'} ${name} from the list`] : []),
+      ...(deleted
+        ? [`${dryRun ? 'Would delete' : 'Deleted'} the ${graphsOf} of ${name}${of}`]
+        : []),
+      ...(graphs.length && keep ? [`The graph of ${name} stays in the store`] : []),
     ];
     return {
-      data: { dryRun, store: store.url, project: name, unlisted: listed, graphDeleted: deleted },
+      data: {
+        dryRun,
+        store: store.url,
+        project: name,
+        unlisted,
+        graphDeleted: deleted,
+        ...(branches ? { branches } : {}),
+      },
       lines: parts,
     };
   },

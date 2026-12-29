@@ -11,7 +11,7 @@ import { compress } from '../../src/storage/bundle.js';
 import { openGitStore, prepareGitStore } from '../../src/storage/git-store.js';
 import { resolveStore } from '../../src/storage/resolve.js';
 import { folder, gitIn } from '../support/sandbox.js';
-import { CONFIG, GRAPH, bare, forge, meta, newStore, sha256 } from './fixtures.js';
+import { FOLDERS, CONFIG, GRAPH, bare, forge, meta, newStore, sha256 } from './fixtures.js';
 
 const graphFiles = (content: Buffer) => [
   { name: 'graph.json.gz', content },
@@ -60,7 +60,12 @@ test('a new store has its configuration and a README', async () => {
   assert.deepEqual(await store.readConfig(), CONFIG);
   assert.deepEqual(await store.list(), []);
   assert.equal(await store.find('app'), null);
-  assert.match(gitIn(repository, 'show', 'main:README.md'), /\| app \| main \| - \|/);
+  assert.match(
+    gitIn(repository, 'show', 'main:README.md'),
+    FOLDERS
+      ? /\| \[app\]\(\.\.\/graphs\/example\.invalid\/acme\/app\) \| main \| - \|/
+      : /\| app \| main \| - \|/,
+  );
   assert.equal(await prepareGitStore(repository, CONFIG), 'existing');
 });
 
@@ -170,10 +175,14 @@ test('a newer format and a corrupt graph are told apart', async () => {
   ]);
   const store = await openGitStore(repository);
   assert.deepEqual(
-    (await store.list()).map((graph) => [graph.project, graph.meta, graph.problem]),
+    (await store.list()).map((graph) => [
+      graph.project,
+      FOLDERS ? (graph.meta?.branch ?? null) : graph.meta,
+      graph.problem,
+    ]),
     [
       ['app', null, 'graph.version'],
-      ['cli', null, 'graph.corrupt'],
+      FOLDERS ? ['cli', 'main', undefined] : ['cli', null, 'graph.corrupt'],
       ['web', null, 'graph.corrupt'],
     ],
   );

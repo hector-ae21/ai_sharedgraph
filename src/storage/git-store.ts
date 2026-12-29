@@ -1,18 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { formatStoreConfig, isProjectName, parseStoreConfig } from '../core/config.js';
 import { SharedgraphError } from '../core/errors.js';
+import { backOff } from '../core/retry.js';
 import { redact } from '../core/text.js';
 import type { GraphBundle, GraphMeta, Store, StoreConfig, StoredGraph } from '../types/index.js';
-import {
-  BundleError,
-  MAX_FILE_BYTES,
-  SIGNATURE_FILE,
-  installFolder,
-  isBundleFile,
-  parseMeta,
-  verifyBundle,
-} from './bundle.js';
+import { MAX_FILE_BYTES, SIGNATURE_FILE, isBundleFile, parseMeta, verifyBundle } from './bundle.js';
+import { Folders } from './folders.js';
+import { installGraph, writeGraphTree } from './graph-files.js';
 import { forgetNotFound } from './not-found.js';
 import { renderReadme } from './readme.js';
 import { Remote } from './remote.js';
@@ -33,7 +26,7 @@ type TreeEntry = Parameters<Remote['writeTree']>[0][number];
  * @throws {@link SharedgraphError} `config.invalid` when `url` is not usable.
  */
 export async function openGitStore(url: string): Promise<Store> {
-  return new GitStore(redact(url), await Remote.open(url));
+  return new GitStore(redact(url), await Remote.open(url), url);
 }
 
 /**
@@ -86,7 +79,10 @@ export async function prepareGitStore(
       await remote.push(commit, 'main', null);
     } catch (error) {
       const moved = error instanceof SharedgraphError && error.code === 'store.conflict';
-      if (moved && attempt < MAIN_ATTEMPTS) continue;
+      if (moved && attempt < MAIN_ATTEMPTS) {
+        await backOff(attempt);
+        continue;
+      }
       throw error;
     }
     await forgetNotFound(url);
@@ -136,6 +132,34 @@ export async function writeStoreFile(
 }
 
 /**
+ * Reads a text file of the branch `main` of a store.
+ *
+ * @param url - Git URL or path of the store.
+ * @param path - Path inside the repository, with `/`.
+ * @returns The content, or `null` when there is no such file.
+ */
+export async function readStoreFile(url: string, path: string): Promise<string | null> {
+  const remote = await Remote.open(url);
+  const head = (await remote.heads('main')).get('main');
+  return head ? readPath(remote, head, path) : null;
+}
+
+/**
+ * Runs a task with a store during which its README is written once, at the end.
+ * A store that is not of a Git repository runs the task as it is.
+ *
+ * @param store - A store.
+ * @param task - What publishes or removes graphs.
+ * @returns What the task returns, and why the README could not be written.
+ */
+export async function writingOneReadme<T>(
+  store: Store,
+  task: () => Promise<T>,
+): Promise<{ result: T; warning?: string }> {
+  return store instanceof GitStore ? store.withOneReadme(task) : { result: await task() };
+}
+
+/**
  * The warnings left by publishing or removing the graph of one project since
  * they were last taken.
  *
@@ -154,11 +178,16 @@ class GitStore implements Store {
   private base: string | undefined;
   private text: string | undefined;
   readonly warnings = new Map<string, string[]>();
+  private readonly folders: Folders;
+  private pending: boolean | undefined;
 
   constructor(
     readonly url: string,
     private readonly remote: Remote,
-  ) {}
+    target: string,
+  ) {
+    this.folders = new Folders(target);
+  }
 
   async readConfig(): Promise<StoreConfig> {
     const head = (await this.remote.heads('main')).get('main');
@@ -183,7 +212,7 @@ class GitStore implements Store {
       }
       return new Map([
         [CONFIG, text],
-        [README, renderReadme(next, await this.list())],
+        [README, renderReadme(next, next.layout === 'folders' ? [] : await this.list())],
       ]);
     });
     this.base = await this.remote.writeBlob(text);
@@ -191,6 +220,8 @@ class GitStore implements Store {
   }
 
   async list(): Promise<StoredGraph[]> {
+    const config = await this.folderConfig();
+    if (config) return this.folders.list(config);
     const heads = await this.remote.heads('graph/*');
     const graphs: StoredGraph[] = [];
     for (const [branch, revision] of heads) {
@@ -200,10 +231,20 @@ class GitStore implements Store {
     return graphs.sort((a, b) => (a.project < b.project ? -1 : 1));
   }
 
-  async find(project: string): Promise<StoredGraph | null> {
-    const branch = branchOf(project);
-    const revision = (await this.remote.heads(branch)).get(branch);
+  async find(project: string, branch?: string): Promise<StoredGraph | null> {
+    const graphBranch = branchOf(project);
+    const config = await this.folderConfig();
+    if (config) return this.folders.find(config, project, branch);
+    const revision = (await this.remote.heads(graphBranch)).get(graphBranch);
     return revision ? this.stored(project, revision) : null;
+  }
+
+  async graphs(project: string): Promise<StoredGraph[]> {
+    branchOf(project);
+    const config = await this.folderConfig();
+    if (config) return this.folders.graphs(config, project);
+    const found = await this.find(project);
+    return found ? [found] : [];
   }
 
   async fetch(
@@ -211,25 +252,18 @@ class GitStore implements Store {
     destination: string,
     accept?: (dir: string, meta: GraphMeta) => Promise<void>,
     authenticate?: (dir: string, meta: GraphMeta) => Promise<void>,
+    branch?: string,
   ): Promise<GraphBundle> {
-    const branch = branchOf(project);
-    const revision = (await this.remote.heads(branch)).get(branch);
+    const graphBranch = branchOf(project);
+    const hooks = { ...(accept && { accept }), ...(authenticate && { authenticate }) };
+    const config = await this.folderConfig();
+    if (config) return this.folders.fetch(config, project, destination, hooks, branch);
+    const revision = (await this.remote.heads(graphBranch)).get(graphBranch);
     if (!revision) {
       throw new SharedgraphError('graph.missing', `No graph is published for ${project}.`);
     }
     const entries = await this.entries(revision);
-    const meta = await installFolder(destination, async (temporary) => {
-      for (const entry of entries.values()) {
-        const content = await this.remote.blob(entry.sha, entry.size + 1);
-        await writeFile(join(temporary, entry.name), content, { flag: 'wx' });
-      }
-      const verified = await verifyBundle(temporary, authenticate);
-      if (verified.files.length + 1 + Number(entries.has(SIGNATURE_FILE)) !== entries.size) {
-        throw new BundleError('it holds files that meta.json omits', 'format');
-      }
-      await accept?.(temporary, verified);
-      return verified;
-    });
+    const meta = await installGraph(this.remote, entries, destination, hooks);
     return { meta, dir: destination };
   }
 
@@ -238,43 +272,119 @@ class GitStore implements Store {
     bundle: GraphBundle,
     expected: string | null,
     signature?: Buffer,
+    branch?: string,
   ): Promise<string> {
-    const branch = branchOf(project);
+    const graphBranch = branchOf(project);
+    const config = await this.folderConfig();
+    if (config) {
+      return this.folders.publish(config, project, bundle, expected, signature, branch);
+    }
     const meta = await verifyBundle(bundle.dir);
-    const names = ['meta.json', ...meta.files.map((file) => file.path)].sort();
-    const entries = [];
-    for (const name of names) {
-      const sha = await this.remote.writeBlob(await readFile(join(bundle.dir, name)));
-      entries.push({ mode: '100644', type: 'blob', sha, name });
-    }
-    if (signature) {
-      const sha = await this.remote.writeBlob(signature);
-      entries.push({ mode: '100644', type: 'blob', sha, name: SIGNATURE_FILE });
-    }
-    const tree = await this.remote.writeTree(entries);
+    const tree = await writeGraphTree(this.remote, bundle, meta, signature);
     const commit = await this.remote.commit(
       tree,
       null,
       `Publish graph of ${project} at ${meta.commit.slice(0, 10)}\n`,
     );
-    await this.remote.push(commit, branch, expected);
+    await this.remote.push(commit, graphBranch, expected);
     await this.refreshReadme('published', project);
     return commit;
   }
 
-  async remove(project: string, expected: string): Promise<void> {
-    await this.remote.push(null, branchOf(project), expected);
-    await this.refreshReadme('removed', project);
+  async remove(project: string, expected: string, branch?: string): Promise<void> {
+    const graphBranch = branchOf(project);
+    const config = await this.folderConfig();
+    if (!config) {
+      await this.deleteBranch(graphBranch, expected);
+      await this.refreshReadme('removed', project);
+      return;
+    }
+    const removed = branch ?? (await this.folders.find(config, project))?.branch;
+    await this.folders.remove(config, project, expected, removed);
+    await this.removeLeftover(project, removed);
+  }
+
+  /** Deletes a branch at a revision, again when the store could not take the push. */
+  private async deleteBranch(branch: string, expected: string): Promise<void> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.remote.push(null, branch, expected);
+        return;
+      } catch (error) {
+        const moved = error instanceof SharedgraphError && error.code === 'store.conflict';
+        if (!moved || attempt >= MAIN_ATTEMPTS) throw error;
+        await backOff(attempt);
+        if ((await this.remote.heads(branch)).get(branch) !== expected) throw error;
+      }
+    }
+  }
+
+  /** Deletes the `graph/<project>` branch a migration left of a graph that is removed. */
+  private async removeLeftover(project: string, branch?: string): Promise<void> {
+    const graphBranch = branchOf(project);
+    const revision = (await this.remote.heads(graphBranch)).get(graphBranch);
+    if (!revision || (await this.stored(project, revision)).branch !== branch) return;
+    try {
+      await this.remote.push(null, graphBranch, revision);
+    } catch (error) {
+      if (!(error instanceof SharedgraphError)) throw error;
+      const warning = `The branch ${graphBranch} was not deleted: ${error.message}`;
+      this.warnings.set(project, [...(this.warnings.get(project) ?? []), warning]);
+    }
+  }
+
+  /** The configuration of a store with folders, or `null` for the other layout. */
+  private async folderConfig(): Promise<StoreConfig | null> {
+    const head = (await this.remote.heads('main')).get('main');
+    const entry = head ? await configEntry(this.remote, head) : null;
+    if (!entry) return null;
+    const config = parseStoreConfig(entry.text);
+    return config.layout === 'folders' ? config : null;
+  }
+
+  /**
+   * Runs a task that publishes or removes several graphs and writes the README
+   * once when it ends, not after each one.
+   *
+   * @returns What the task returns, and why the README could not be written.
+   */
+  async withOneReadme<T>(task: () => Promise<T>): Promise<{ result: T; warning?: string }> {
+    this.pending = false;
+    let result: T;
+    let warning: string | undefined;
+    try {
+      result = await task();
+    } finally {
+      const changed = this.pending;
+      this.pending = undefined;
+      if (changed) {
+        try {
+          await this.writeReadme();
+        } catch (error) {
+          if (!(error instanceof SharedgraphError)) throw error;
+          warning = `The graphs changed, but the README was not updated: ${error.message}`;
+        }
+      }
+    }
+    return { result, ...(warning ? { warning } : {}) };
+  }
+
+  private async writeReadme(): Promise<void> {
+    await commitMain(this.remote, 'Update the README', async ({ config }) =>
+      config
+        ? new Map([[README, renderReadme(parseStoreConfig(config.text), await this.list())]])
+        : null,
+    );
   }
 
   /** A README that cannot be updated leaves a warning: the graph branch already changed. */
   private async refreshReadme(done: 'published' | 'removed', project: string): Promise<void> {
+    if (this.pending !== undefined) {
+      this.pending = true;
+      return;
+    }
     try {
-      await commitMain(this.remote, 'Update the README', async ({ config }) =>
-        config
-          ? new Map([[README, renderReadme(parseStoreConfig(config.text), await this.list())]])
-          : null,
-      );
+      await this.writeReadme();
     } catch (error) {
       if (!(error instanceof SharedgraphError)) throw error;
       const warning = `The graph was ${done}, but the README was not updated: ${error.message}`;
@@ -295,7 +405,7 @@ class GitStore implements Store {
       if (!declared) {
         throw new SharedgraphError('graph.corrupt', 'The files do not match meta.json.');
       }
-      return { project, revision, meta, signed };
+      return { project, branch: meta.branch, revision, meta, signed };
     } catch (error) {
       const code = error instanceof SharedgraphError ? error.code : undefined;
       if (code !== 'graph.corrupt' && code !== 'graph.version') throw error;
@@ -402,6 +512,7 @@ async function commitMain(
     } catch (error) {
       const moved = error instanceof SharedgraphError && error.code === 'store.conflict';
       if (!moved || attempt >= MAIN_ATTEMPTS) throw error;
+      await backOff(attempt);
     }
   }
 }

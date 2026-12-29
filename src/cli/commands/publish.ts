@@ -39,7 +39,33 @@ export const publish: Command = {
     const listed =
       bundle.meta.branch === entry.branch ||
       (await detachedOn(project.root, bundle.meta, entry.branch));
-    if (!listed) {
+    const config = await store.readConfig();
+    const folders = config.layout === 'folders';
+    let target = entry.branch;
+    if (folders && !listed && bundle.meta.branch !== bundle.meta.commit) {
+      target = bundle.meta.branch;
+      const { isSelected } = await import('../../sync/branches.js');
+      const { protectedBranches } = await import('../../sync/hosts.js');
+      let selected: boolean;
+      try {
+        selected = await isSelected(config, entry, target, () =>
+          protectedBranches(entry.url, store.url),
+        );
+      } catch (error) {
+        if (!(error instanceof SharedgraphError)) throw error;
+        context.terminal.err(`warning: ${error.message} ${error.hint ?? ''}`.trimEnd());
+        selected = false;
+      }
+      if (!selected) {
+        const difference = `the graph is from ${clean(target)}, and the store does not select that branch`;
+        if (!force) {
+          throw new SharedgraphError('store.conflict', `Not published: ${difference}.`, {
+            hint: `Build ${clean(entry.branch)} and publish that, add ${clean(target)} to branches in sharedgraph.yml, or use --force.`,
+          });
+        }
+        context.terminal.err(`warning: ${difference}; the next sync removes this graph`);
+      }
+    } else if (!listed) {
       const difference = `the graph is from ${clean(bundle.meta.branch)}, and the store lists ${clean(entry.branch)}`;
       if (!force) {
         throw new SharedgraphError('store.conflict', `Not published: ${difference}.`, {
@@ -49,15 +75,24 @@ export const publish: Command = {
       context.terminal.err(`warning: ${difference}`);
     }
     const commit = shortCommit(bundle.meta.commit);
+    const branch = folders ? { branch: target } : {};
+    const what = folders ? `${name} ${clean(target)}` : name;
     if (context.args.flags.has('dry-run')) {
-      const current = await store.find(name);
-      const { allow } = await store.readConfig();
+      const current = await store.find(name, target);
+      const { allow } = config;
       const { assertNoSecrets } = await import('../../security/secrets.js');
       await assertNoSecrets(bundle.dir, name, allow);
       return {
-        data: { dryRun: true, store: store.url, project: name, meta: bundle.meta, current },
+        data: {
+          dryRun: true,
+          store: store.url,
+          project: name,
+          meta: bundle.meta,
+          current,
+          ...branch,
+        },
         lines: [
-          `Would publish ${name} at ${commit} to ${store.url}`,
+          `Would publish ${what} at ${commit} to ${store.url}`,
           !current
             ? 'It has no graph yet'
             : current.meta
@@ -67,14 +102,20 @@ export const publish: Command = {
       };
     }
     const { publishGraph } = await import('../../sync/publish.js');
-    const result = await publishGraph(store, name, bundle, { force });
+    const result = await publishGraph(store, name, bundle, {
+      force,
+      ...(folders ? { branch: target } : {}),
+    });
     for (const warning of result.warnings) context.terminal.err(`warning: ${clean(warning)}`);
     const line =
       result.skipped === 'same'
-        ? `The store already has this graph of ${name}`
+        ? `The store already has this graph of ${what}`
         : result.skipped === 'remote-newer'
-          ? `Not published: the store has a newer graph of ${name}`
-          : `Published ${name} at ${commit}`;
-    return { data: { dryRun: false, store: store.url, project: name, ...result }, lines: [line] };
+          ? `Not published: the store has a newer graph of ${what}`
+          : `Published ${what} at ${commit}`;
+    return {
+      data: { dryRun: false, store: store.url, project: name, ...result, ...branch },
+      lines: [line],
+    };
   },
 };

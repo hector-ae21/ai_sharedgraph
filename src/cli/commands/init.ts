@@ -1,20 +1,10 @@
 import { CI_PLATFORMS, JOB_MARKER, ciJob, ciSetup } from '../../ci/jobs.js';
 import { DEFAULT_EXCLUDE, readUserConfig, urlProblem, writeUserConfig } from '../../core/config.js';
-import { parseRemote } from '../../core/project.js';
 import { redact } from '../../core/text.js';
 import { packageVersion } from '../../core/version.js';
+import { ownerOfStore } from '../../storage/layout.js';
 import type { Command, StoreConfig } from '../../types/index.js';
 import { usage } from '../args.js';
-
-/** The `host/owner` a store serves by being there, when its URL names one. */
-function ownerOf(url: string): string | null {
-  try {
-    const id = parseRemote(url);
-    return `${id.host}/${id.owner}`.toLowerCase();
-  } catch {
-    return null;
-  }
-}
 
 export const init: Command = {
   name: 'init',
@@ -39,12 +29,15 @@ export const init: Command = {
     if (wanted !== undefined && !platform) {
       throw usage(`--ci must be one of ${CI_PLATFORMS.join(', ')}.`);
     }
+    const owner = ownerOfStore(url) ?? null;
     const config: StoreConfig = {
       version: 1,
       defaults: { engine: 'graphify', model: 'none', exclude: [...DEFAULT_EXCLUDE] },
       projects: {},
+      layout: 'folders',
+      ...(owner ? { owner } : {}),
+      branches: 'protected',
     };
-    const owner = ownerOf(url);
     const dryRun = args.flags.has('dry-run');
     const { openGitStore, prepareGitStore, writeStoreFile } =
       await import('../../storage/git-store.js');

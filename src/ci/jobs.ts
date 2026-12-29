@@ -197,7 +197,9 @@ export function ciJob(
  */
 export function ciSetup(platform: CiPlatform): string[] {
   const read =
-    'For private repositories, set SHAREDGRAPH_READ_TOKEN to a token that can only read them';
+    platform === 'gitlab'
+      ? 'For private repositories, set SHAREDGRAPH_READ_TOKEN to a token with read_api and read_repository'
+      : 'For private repositories, set SHAREDGRAPH_READ_TOKEN to a token that can only read them (fine-grained: Contents read)';
   return platform === 'gitlab'
     ? [
         'Set the CI/CD variable SHAREDGRAPH_STORE_TOKEN to a token that can write to the store',

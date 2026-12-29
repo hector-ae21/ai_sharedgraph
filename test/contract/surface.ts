@@ -10,6 +10,7 @@ import { exitCodeFor, SharedgraphError } from '../../src/core/errors.js';
 import { HANDSHAKE, MODERN } from '../../src/mcp/server.js';
 import { described, tools } from '../../src/mcp/tools.js';
 import { MAX_FILE_BYTES } from '../../src/storage/bundle.js';
+import { GRAPHS_BRANCH, encodeBranch } from '../../src/storage/layout.js';
 import type { ErrorCode } from '../../src/types/index.js';
 import type { Surface } from './diff.js';
 import { answers, declarations, exportedType, literals, readSources, shape } from './types.js';
@@ -104,6 +105,8 @@ export function surface(): Surface {
         modelPolicies: [...MODEL_POLICIES],
         signaturePolicies: [...SIGNATURE_POLICIES],
         graphBranch: 'graph/<project>',
+        graphsBranch: GRAPHS_BRANCH,
+        branchFolder: encodeBranch('release/1.0') as string,
       },
       bundle: { ...MAX_FILE_BYTES },
     },

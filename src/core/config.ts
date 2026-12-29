@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isMap, isScalar, isSeq, parse, parseDocument, stringify, type Document } from 'yaml';
 import type {
+  BranchSelection,
   ModelPolicy,
   ProjectEntry,
   SignaturePolicy,
@@ -17,6 +18,15 @@ import { clean } from './text.js';
 
 /** Model policies, from the most to the least private. */
 export const MODEL_POLICIES: readonly ModelPolicy[] = ['none', 'local', 'gemini', 'claude'];
+
+/** Most projects a store with folders lists. */
+export const MAX_PROJECTS = 5000;
+
+/** Highest value of `maxBranches`. */
+export const MAX_BRANCHES = 100;
+
+/** Branches with a graph for each project when `maxBranches` is not set. */
+export const DEFAULT_MAX_BRANCHES = 20;
 
 /** Signature policies, from the loosest to the strictest. */
 export const SIGNATURE_POLICIES: readonly SignaturePolicy[] = ['off', 'warn', 'require'];
@@ -121,6 +131,10 @@ export function parseStoreConfig(text: string): StoreConfig {
     'signatures',
     'allow',
     'groups',
+    'layout',
+    'owner',
+    'branches',
+    'maxBranches',
   ]);
   if (root.version !== 1) throw wrong(file, 'version must be 1');
   const defaults = mapping(root.defaults ?? {}, `${file}: defaults`, [
@@ -154,7 +168,60 @@ export function parseStoreConfig(text: string): StoreConfig {
   if (root.signatures !== undefined) config.signatures = policy(root.signatures, file);
   if (root.allow !== undefined) config.allow = fingerprints(root.allow, `${file}: allow`);
   if (root.groups !== undefined) config.groups = groups(root.groups, `${file}: groups`, projects);
+  folderKeys(root, config, file);
   return config;
+}
+
+/** The keys of the folder layout, which the other layout refuses. */
+function folderKeys(root: Record<string, unknown>, config: StoreConfig, file: string): void {
+  if (root.layout !== undefined) {
+    if (root.layout !== 'folders') throw wrong(file, 'layout must be folders');
+    config.layout = 'folders';
+  }
+  if (config.layout === undefined) {
+    const extra = ['owner', 'branches', 'maxBranches'].find((key) => root[key] !== undefined);
+    const own = Object.entries(config.projects).find(
+      ([, project]) => project.branches !== undefined || project.maxBranches !== undefined,
+    );
+    if (extra) throw wrong(file, `${extra} needs layout: folders`);
+    if (own) throw wrong(`${file}: projects.${own[0]}`, 'branches need layout: folders');
+    return;
+  }
+  if (Object.keys(config.projects).length > MAX_PROJECTS) {
+    throw wrong(file, `a store holds up to ${MAX_PROJECTS} projects`);
+  }
+  if (root.owner !== undefined) {
+    if (typeof root.owner !== 'string' || !/^[^/\s]+(?:\/[^/\s]+)+$/.test(root.owner)) {
+      throw wrong(`${file}: owner`, 'must be host/owner');
+    }
+    config.owner = root.owner;
+  }
+  if (root.branches !== undefined) config.branches = selection(root.branches, file);
+  if (root.maxBranches !== undefined) config.maxBranches = limit(root.maxBranches, file);
+}
+
+/**
+ * Checks a value of `branches`: `protected`, or a list of branch names and patterns.
+ *
+ * @param value - The value.
+ * @param at - Where it is, for the message.
+ * @returns The selection.
+ * @throws {@link SharedgraphError} `config.invalid`.
+ */
+export function selection(value: unknown, at: string): BranchSelection {
+  if (value === 'protected') return value;
+  const valid =
+    Array.isArray(value) &&
+    value.every((item) => typeof item === 'string' && isBranchName(item.replaceAll('*', 'x')));
+  if (!valid) throw wrong(at, 'branches must be protected or a list of branch names and patterns');
+  return value as string[];
+}
+
+function limit(value: unknown, at: string): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > MAX_BRANCHES) {
+    throw wrong(at, `maxBranches must be a whole number from 1 to ${MAX_BRANCHES}`);
+  }
+  return value as number;
 }
 
 function groups(
@@ -364,7 +431,15 @@ export function isBranchName(value: string): boolean {
 }
 
 function entry(value: unknown, at: string): ProjectEntry {
-  const source = mapping(value, at, ['url', 'branch', 'engine', 'model', 'exclude']);
+  const source = mapping(value, at, [
+    'url',
+    'branch',
+    'engine',
+    'model',
+    'exclude',
+    'branches',
+    'maxBranches',
+  ]);
   const branch = source.branch;
   if (typeof branch !== 'string' || !isBranchName(branch)) {
     throw wrong(at, 'branch must be a branch name');
@@ -373,6 +448,8 @@ function entry(value: unknown, at: string): ProjectEntry {
   if (source.engine !== undefined) result.engine = engine(source.engine, at);
   if (source.model !== undefined) result.model = model(source.model, at);
   if (source.exclude !== undefined) result.exclude = patterns(source.exclude, at);
+  if (source.branches !== undefined) result.branches = selection(source.branches, at);
+  if (source.maxBranches !== undefined) result.maxBranches = limit(source.maxBranches, at);
   return result;
 }
 

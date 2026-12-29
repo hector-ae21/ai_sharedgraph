@@ -3,7 +3,7 @@
 Build a code graph of a project once, share it through Git, and ask it who calls what.
 
 A store is an ordinary Git repository. It lists your projects and keeps the latest graph of
-each one. Everyone who can read the store can query those graphs, from a terminal or from a
+each one, or of each of its protected branches. Everyone who can read the store can query those graphs, from a terminal or from a
 coding agent, without building them again.
 
 - **Nothing is written inside your projects.** No files, hooks or Git configuration.
@@ -91,7 +91,7 @@ sharedgraph sync                                   # the store of the current pr
 sharedgraph sync --store git@github.com:acme/graphs.git  # any store
 sharedgraph sync --project app --project web --dry-run
 sharedgraph sync --full --project app              # after changing how app is built
-sharedgraph remove old-app                         # off the list, graph branch deleted
+sharedgraph remove old-app                         # off the list, its graphs deleted
 ```
 
 `--store` names the store, as in `site`. `sync <store-url>` does the same, and scheduled jobs use
@@ -104,6 +104,55 @@ every file of the commit: `git fetch --refetch --no-filter origin` brings them.
 
 Every build is a full build. The incremental modes of graphify 0.9.134 keep or lose edges
 compared with a full build after files change, so Sharedgraph does not use them.
+
+### Protected branches
+
+A store can keep a graph of more than the branch a project is listed with. `branches` in
+`sharedgraph.yml`, for the whole store or for one project, says which others:
+
+```yaml
+branches: protected                # as GitHub or GitLab marks them
+projects:
+  app:
+    url: https://github.com/acme/app.git
+    branch: main                   # always kept
+    branches: ['release/*', MOODLE_405_STABLE]
+    maxBranches: 30                # 20 when not given, at most 100
+```
+
+`init` writes `branches: protected` in a new store, and `add --branches` sets it for a project.
+With no `branches` anywhere, only the main branch has a graph.
+
+`sync` builds the branches whose tip differs from their graph, once when two are at the same
+commit, and removes the graph of a branch that is gone or no longer selected. It removes nothing
+when it cannot read the whole list: the host does not answer, refuses, or names no protected branch
+at all. `sync --dry-run` lists what would be built and removed, and `--keep-removed` removes
+nothing. The main branch keeps its graph even if the repository loses the branch. Above the limit,
+the main branch and the most recently committed ones are taken, with a warning.
+
+The protected branches are asked to the API of GitHub, GitHub Enterprise or GitLab over HTTPS, with
+the credential Git already has for that host, or `SHAREDGRAPH_READ_TOKEN` in a scheduled job. A
+GitHub fine-grained token needs read access to contents; a GitLab token needs `read_api` and
+`read_repository`. On other hosts, list the branches by name or pattern.
+
+`pull` brings every published branch (`--branch` for one). A query uses the graph you built of the
+current commit, or the graph of the current branch, or else the published branch with the nearest
+merge base with `HEAD`, the main one on a tie, and says which branch and commit it used. `build`
+keeps a graph of a branch the store does not select on your computer; it is not published, and it
+goes when the branch is deleted. Links between projects use the same branch name in the other
+project when it is published there, and its main branch otherwise.
+
+### Store layout
+
+A store created by 1.1 or later keeps every graph in one branch, `graphs`, with a folder for each
+project and, inside it, one for each branch. The branch has no history: each publish replaces its
+single commit, and only replaces the folder it publishes, so computers publishing at the same time
+do not undo each other. Reading or publishing one project does not download the graphs of the
+others, when the server allows partial clone.
+
+A store created by 1.0 keeps a branch `graph/<project>` for each graph and works as before.
+`sharedgraph migrate <store-url>` moves it to one branch without building or signing anything
+again. See [Migrating](docs/migrating.md). Versions 1.0.x cannot read a store with `layout: folders`.
 
 ### Scheduled job
 
@@ -205,15 +254,16 @@ repository may be public.
 | --- | --- |
 | `setup`, `uninstall` | Install into the coding agents of this computer (`--agent`), or remove |
 | `init <store-url>` | Create a store in an empty repository, or start using one (`--ci`) |
-| `add <repo-url>` | List a project in its store (`--branch`, `--model`, `--exclude`) |
+| `add <repo-url>` | List a project in its store (`--branch`, `--branches`, `--model`, `--exclude`) |
 | `build [path]` | Build the graph of the current commit (`--yes` to allow a model) |
 | `publish [path]` | Publish the graph built on this computer (`--force` over a newer one) |
-| `sync` | Publish every project whose branch moved (`--store`, `--project`, `--full`, `--max`, `--yes`) |
-| `remove <project>` | Take a project off the store and delete its graph (`--keep-graph`) |
+| `sync` | Publish every project whose branch moved (`--store`, `--project`, `--full`, `--keep-removed`, `--max`, `--yes`) |
+| `remove <project>` | Take a project off the store and delete its graphs (`--branch`, `--keep-graph`) |
+| `migrate [<store-url>]` | Move a store to one branch (`--branches`, `--keep-branches`) |
 | `group list` | List the groups of the store |
 | `group add <group> <project>...` | Put projects in a group, which is made when new |
 | `group remove <group> [<project>...]` | Take projects out of a group, or delete the group |
-| `pull [path]` | Fetch the published graph (`--under <folder>` for all projects below it) |
+| `pull [path]` | Fetch the published graphs (`--branch`, `--under <folder>` for all projects below it) |
 | `status` | Say which graph this project has and how old it is |
 | `verify [path]` | Check a published graph, or every one of the store (`--all`) |
 | `doctor` | Check what Sharedgraph needs |
@@ -444,8 +494,10 @@ The Sharedgraph home folder, with everything in it, is private to your user: mod
 and macOS; on Windows an access list for you, the system and administrators, which needs no
 elevation. A `SHAREDGRAPH_HOME` that holds other files is left as it is, and `doctor` says so.
 
-A store may hold 2000 graph branches, a fetch may bring 64 MB for each branch it asks for and 2 GB
-in all, and a graph may expand to 256 MB.
+A store may hold 5000 projects and 20,000 graphs. A fetch of a store with one branch may bring 1 GB,
+which only matters when the server does not allow partial clone and the whole store is downloaded.
+A store with a branch for each graph may hold 2000 of them, and a fetch of it may bring 64 MB for
+each branch it asks for and 2 GB in all. A graph may expand to 256 MB.
 
 ## Coding agents
 
@@ -572,7 +624,7 @@ Method, raw runs, every table and the limits are in [benchmark](benchmark/README
 ## Documentation
 
 - [Compatibility](docs/compatibility.md)
-- [Migrating to 1.0](docs/migrating.md)
+- [Migrating](docs/migrating.md)
 - [Adding an engine](docs/adding-an-engine.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)

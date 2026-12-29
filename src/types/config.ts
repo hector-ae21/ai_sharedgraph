@@ -6,12 +6,22 @@ import type { SignaturePolicy, SigningConfig } from './security.js';
  */
 export type ModelPolicy = 'none' | 'local' | 'gemini' | 'claude';
 
+/**
+ * The branches of a project whose graphs a store keeps besides the main one:
+ * every branch its host protects, or those a name or a pattern with `*` matches.
+ */
+export type BranchSelection = 'protected' | string[];
+
 /** One project listed in a store. */
 export interface ProjectEntry {
   /** Git URL of the project. */
   url: string;
-  /** Branch the graph is built from. */
+  /** Main branch of the project, whose graph the store always keeps. */
   branch: string;
+  /** Other branches with a graph, when they differ from the store. Folder layout only. */
+  branches?: BranchSelection;
+  /** Most branches with a graph, when it differs from the store. Folder layout only. */
+  maxBranches?: number;
   /** Engine id, when it differs from the store default. */
   engine?: string;
   /** Model policy, when it differs from the store default. */
@@ -34,6 +44,17 @@ export interface StoreConfig {
   allow?: string[];
   /** Named sets of projects, by group name. */
   groups?: Record<string, string[]>;
+  /**
+   * `folders` keeps every graph in the branch `graphs`, one folder for each project
+   * and branch. Without it each project has a branch `graph/<project>`.
+   */
+  layout?: 'folders';
+  /** `host/owner` of the store, which project folders are relative to. Folder layout only. */
+  owner?: string;
+  /** Branches with a graph besides the main one. Folder layout only. */
+  branches?: BranchSelection;
+  /** Most branches with a graph for each project, 20 by default. Folder layout only. */
+  maxBranches?: number;
 }
 
 /** The content of `config.yml` in the Sharedgraph home folder. */

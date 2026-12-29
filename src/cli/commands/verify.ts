@@ -23,19 +23,25 @@ export const verify: Command = {
     const config = await store.readConfig();
     const user = await readUserConfig();
     const { verifyGraph } = await import('../../sync/verify.js');
-    const names = all
-      ? (await store.list()).map((graph) => graph.project)
-      : [findEntry(config, project.id)?.name ?? project.id.name];
+    const name = findEntry(config, project.id)?.name ?? project.id.name;
+    const folders = config.layout === 'folders';
+    const wanted = all
+      ? await store.list()
+      : folders
+        ? await store.graphs(name)
+        : [{ project: name }];
     const graphs: VerifiedGraph[] = [];
-    for (const name of names) {
-      const verified = await verifyGraph(store, config, user, name);
+    for (const graph of wanted) {
+      const branch = folders && 'branch' in graph ? graph.branch : undefined;
+      const verified = await verifyGraph(store, config, user, graph.project, branch);
       if (verified) graphs.push(verified);
     }
     if (!all && !graphs.length) {
       throw new SharedgraphError('graph.missing', `No graph is published for ${project.id.key}.`);
     }
     const failed = graphs.filter(({ problems }) => problems.length).length;
-    const lines = graphs.flatMap(({ project: name, commit, signer, problems }) => {
+    const lines = graphs.flatMap(({ project: listed, branch, commit, signer, problems }) => {
+      const name = branch === undefined ? listed : `${listed} ${clean(branch)}`;
       const at = commit ? ` ${shortCommit(commit)}` : '';
       const by = signer === 'unchecked' || signer === 'none' ? '' : `, signed by ${clean(signer)}`;
       return problems.length
