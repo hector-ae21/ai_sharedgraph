@@ -7,6 +7,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `directory/sharedgraph` only holds the queries: publishing and checking a store are left to the
+  full edition.
+
 ## [1.2.0] - 2026-12-29
 
 ### Changed

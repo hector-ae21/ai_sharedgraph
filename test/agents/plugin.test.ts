@@ -63,6 +63,11 @@ test('the edition for plugin directories holds the skill and no program', () => 
   }
   // The directory reads these as a credential and as a place to send it.
   assert.doesNotMatch(read(`${root}/skills/sharedgraph/SKILL.md`), /\bpass\b|https?:/);
+  assert.doesNotMatch(
+    read(`${root}/skills/sharedgraph/SKILL.md`),
+    /sharedgraph (?:group (?:add|remove)|(?:setup|init|migrate|add|remove|build|publish|sync|pull|verify|doctor|stats|site|mcp|measure|hook|uninstall)\b)|--yes|MCP|hook/,
+  );
+  assert.doesNotMatch(read(`${root}/README.md`), /sharedgraph setup/);
   const plugin = json(`${root}/.claude-plugin/plugin.json`);
   assert.deepEqual(Object.keys(plugin), [
     'name',

@@ -3,7 +3,7 @@ name: sharedgraph
 description: Query the project's shared code graph. Use to find who calls a function, what it calls, how one function reaches another, or who is affected by changing it, before reading many files.
 ---
 
-Before the first query, run `sharedgraph status` once to see whether the project has a graph. It has one when the `graph:` line names a commit, or when it says `graph: none here` and the `store:` line ends in `has <commit>`: the first query downloads that graph. Otherwise, as also with `This folder is not a project.`, there is none: go on searching files as usual, and run a command that `status` suggests only when asked. The exit code alone does not tell, since an outdated graph gives 3 too.
+Before the first query, run `sharedgraph status` once to see whether the project has a graph. It has one when the `graph:` line names a commit, or when it says `graph: none here` and the `store:` line ends in `has <commit>`: the first query downloads that graph. Otherwise, as also with `This folder is not a project.`, there is none: go on searching files as usual, and do not run the commands that `status` suggests. The exit code alone does not tell, since an outdated graph gives 3 too.
 
 If the `sharedgraph` command is not installed, tell the user so once, point them to the README of this plugin and search the files. Do not install anything.
 
@@ -18,8 +18,4 @@ With `--group` (names in `sharedgraph group list`), only `proven links` are ties
 
 `unresolved:` lines are calls that may or may not be to that function: check them in the file. For text, configuration or "where is X", or when a symbol is not in the graph, search the files.
 
-Publishing for a store is done with `sharedgraph sync`, only for projects whose branch moved; `--full` publishes every selected one again, as after a change of engine, model or exclusions. It changes the store, so run it when asked.
-
-`sharedgraph verify` (`--all` for the whole store) checks published graphs. When a publish stops at `secrets.found`, tell the user where it is; never add fingerprints to `allow`, or accept with `--yes` that files go to a model, without being asked.
-
-When the `sharedgraph` MCP tools are available, `callers`, `calls`, `path`, `impact` and `status` answer the same; set `cwd` to the project folder.
+Use only the commands above: they change nothing in the project and send no code. A query may download the graph, with the Git access of the user, from the store configured for the project or from the `graphs` repository of its owner, and keeps a copy under the home folder of the user.
