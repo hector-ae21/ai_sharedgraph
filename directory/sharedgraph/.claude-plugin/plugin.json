@@ -1,0 +1,13 @@
+{
+  "name": "sharedgraph",
+  "version": "1.0.1",
+  "description": "Query the shared code graph of your project: who calls a function, what it calls and how one reaches another",
+  "author": {
+    "name": "Hector Arrechea",
+    "url": "https://github.com/hector-ae21"
+  },
+  "homepage": "https://hector-ae21.github.io/ai_sharedgraph-docs/",
+  "repository": "https://github.com/hector-ae21/ai_sharedgraph",
+  "license": "Apache-2.0",
+  "keywords": ["code-graph", "call-graph", "git"]
+}

@@ -563,7 +563,7 @@ Where it does not help:
 - Small projects gain less: total tokens change -17% with Haiku on the small projects and -32% with Haiku and -38% with Sonnet on the large ones.
 - Fully correct answers: express with Haiku had 27/30 with Sharedgraph and 28/30 without a graph.
 - Fully correct answers: hugo with Haiku had 26/30 with Sharedgraph and 29/30 without a graph.
-- The Hugo answers with Haiku were read by hand. `hugo-01` missed the same caller, `OpenFilesForWriting`, in 3 of 5 rounds, and `hugo-03` ended with an empty answer in 1 of 5 rounds.
+- The Hugo answers with Haiku were reviewed one by one. `hugo-01` missed the same caller, `OpenFilesForWriting`, in 3 of 5 rounds, and `hugo-03` ended with an empty answer in 1 of 5 rounds.
 
 Method, raw runs, every table and the limits are in [benchmark](benchmark/README.md).
 

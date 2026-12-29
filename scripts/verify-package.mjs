@@ -41,7 +41,7 @@ try {
 
   const forbidden = packagedPaths.filter(
     (path) =>
-      /^(?:\.(?!claude-plugin\/)[^/]*|docs|scripts|src|test)(?:\/|$)/u.test(path) ||
+      /^(?:\.(?!claude-plugin\/)[^/]*|directory|docs|scripts|src|test)(?:\/|$)/u.test(path) ||
       /(?:^|\/)[^/]+\.test\.(?:d\.ts|js|js\.map)$/u.test(path) ||
       /(?:^|\/)tsconfig(?:\.[^/]*)?\.json$/u.test(path),
   );
