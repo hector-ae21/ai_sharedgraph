@@ -2680,7 +2680,7 @@
                   "model": "\"claude\" | \"gemini\" | \"local\" | \"none\""
                 }
               },
-              "state": "\"available\" | \"current\" | \"failed\" | \"newer\" | \"published\" | \"removable\" | \"removed\"",
+              "state": "\"available\" | \"current\" | \"empty\" | \"failed\" | \"newer\" | \"published\" | \"removable\" | \"removed\"",
               "warnings?": { "items": "string" }
             }
           }

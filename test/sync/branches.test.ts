@@ -171,6 +171,15 @@ function repository(url: string) {
       gitIn(work, 'checkout', '--quiet', 'main');
       push();
     },
+    /** Makes a branch hold a README and nothing else, creating it when it is new. */
+    strip(name: string): void {
+      const exists = gitIn(work, 'branch', '--list', name) !== '';
+      gitIn(work, 'checkout', '--quiet', ...(exists ? [name] : ['-b', name, 'main']));
+      gitIn(work, 'rm', '--quiet', '-r', '.');
+      commit('README.md');
+      gitIn(work, 'checkout', '--quiet', 'main');
+      push();
+    },
     drop(name: string): void {
       gitIn(work, 'branch', '--quiet', '-D', name);
       gitIn(path, 'update-ref', '-d', `refs/heads/${name}`);
@@ -236,6 +245,68 @@ test('sync keeps a graph for each selected branch and removes those that go', as
   app.drop('release/Ñ');
   await sync();
   assert.deepEqual(await published(), ['main']);
+});
+
+test('a branch with nothing to analyze is not a failure and loses its graph', async () => {
+  const url = 'https://example.invalid/e/app.git';
+  const app = repository(url);
+  app.branch('release/1.0', 'r.js');
+  app.strip('release/docs');
+  const { sync, published, path } = await storeFor(url, { branches: ['release/*'] });
+
+  const first = await sync();
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.deepEqual(first.states, {
+    main: 'published',
+    'release/1.0': 'published',
+    'release/docs': 'empty',
+  });
+  const head = gitIn(app.path, 'rev-parse', 'release/docs');
+  assert.equal(first.outcomes.find(({ state }) => state === 'empty')?.commit, head);
+  assert.deepEqual(await published(), ['main', 'release/1.0']);
+  const text = await cli(['sync', path]);
+  assert.equal(text.code, 0, text.err);
+  assert.match(text.out, new RegExp(`^empty app release/docs ${head.slice(0, 10)}$`, 'm'));
+  assert.match(text.out, /2 up to date, 1 empty, 0 failed$/);
+
+  app.strip('release/1.0');
+  assert.equal((await sync('--dry-run')).states['release/1.0'], 'available');
+  assert.equal((await sync('--keep-removed')).states['release/1.0'], 'empty');
+  assert.deepEqual(await published(), ['main', 'release/1.0']);
+  const result = await sync();
+  assert.equal(result.code, 0, result.out + result.err);
+  assert.deepEqual(
+    result.outcomes.filter(({ branch }) => branch === 'release/1.0').map(({ state }) => state),
+    ['empty', 'removed'],
+  );
+  assert.deepEqual(await published(), ['main']);
+});
+
+test('the listed branch with nothing to analyze fails, a branch at its commit does not', async () => {
+  const url = 'https://example.invalid/f/app.git';
+  const app = repository(url);
+  app.strip('release');
+  gitIn(app.path, 'update-ref', 'refs/heads/main', 'refs/heads/release');
+  const { sync, published } = await storeFor(url, { branches: ['release'] });
+  const result = await sync();
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.states, { main: 'failed', release: 'empty' });
+  assert.match(result.outcomes[0]?.error ?? '', /^engine\.failed: .*graph is empty/);
+  assert.deepEqual(await published(), []);
+});
+
+test('a branch the engine cannot build still fails and keeps its graph', async () => {
+  const url = 'https://example.invalid/g/app.git';
+  const app = repository(url);
+  app.branch('release', 'r.js');
+  const { sync, published } = await storeFor(url, { branches: ['release'] });
+  await sync();
+  app.drop('release');
+  app.branch('release', 'broken');
+  const result = await sync();
+  assert.equal(result.code, 1);
+  assert.equal(result.states['release'], 'failed');
+  assert.deepEqual(await published(), ['main', 'release']);
 });
 
 test('the main branch is never removed, and its absence is told', async () => {

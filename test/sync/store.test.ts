@@ -182,6 +182,13 @@ test('a graph published meanwhile is not replaced by an older one', async () => 
   assert.equal(result.skipped, 'remote-newer');
 });
 
+test('a listed branch with nothing to analyze is a failure', async () => {
+  hosted('docs', { 'README.md': 'x\n' });
+  const result = await sync([await storeOf(['docs'])]);
+  assert.equal(result.code, 1);
+  assert.deepEqual(result.states, { docs: 'failed' });
+});
+
 test('one project that fails does not stop the others', async () => {
   hosted('good');
   hosted('parse', { broken: 'x\n' });

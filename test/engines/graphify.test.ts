@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import type { run } from '../../src/core/exec.js';
 import type { ModelPolicy } from '../../src/types/index.js';
 import { getEngine } from '../../src/engines/index.js';
+import { NothingToAnalyze } from '../../src/engines/common.js';
 import { createGraphifyEngine } from '../../src/engines/graphify.js';
 import { buildGraph } from '../../src/sync/build.js';
 import { folder, project } from '../support/sandbox.js';
@@ -144,6 +145,36 @@ test(
     assert.equal((await build()).meta.files[0]?.sha256, first.meta.files[0]?.sha256);
   },
 );
+
+test('sources with nothing to analyze are told apart from other failures', async () => {
+  const empty = '[graphify extract] graph is empty \u2014 extraction produced no nodes.';
+  const build = (code: number, stderr: string, graph?: string) => {
+    const exec: typeof run = async (_command, args) => {
+      if (args[0] === 'extract' && graph) {
+        const output = join(args[args.indexOf('--out') + 1] as string, 'graphify-out');
+        mkdirSync(output, { recursive: true });
+        writeFileSync(join(output, 'graph.json'), graph);
+      }
+      const status = args[0] === 'extract' ? code : 0;
+      return { code: status, stdout: Buffer.from('graphify 0.9.134\n'), stderr };
+    };
+    return createGraphifyEngine({ exec }).build(request('none'));
+  };
+  const nothing = (error: unknown) => error instanceof NothingToAnalyze;
+  await assert.rejects(build(1, `scanning\n${empty}\n`), nothing);
+  await assert.rejects(build(0, '', '{}'), nothing);
+  for (const [code, stderr, graph] of [
+    [1, 'Traceback: boom'],
+    [1, `AST extraction failed\n${empty}`],
+    [1, `all 3 semantic chunks failed\n${empty}`],
+    [1, '2 dispatched file(s) produced no nodes'],
+    [0, '', 'not json'],
+  ] as const) {
+    await assert.rejects(build(code, stderr, graph), (error) => {
+      return !nothing(error) && (error as { code: string }).code === 'engine.failed';
+    });
+  }
+});
 
 test('a path that is too long is explained', async () => {
   for (const stderr of ['OSError: [WinError 206] too long', 'Error: ENAMETOOLONG: name too long']) {

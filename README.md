@@ -130,6 +130,10 @@ at all. `sync --dry-run` lists what would be built and removed, and `--keep-remo
 nothing. The main branch keeps its graph even if the repository loses the branch. Above the limit,
 the main branch and the most recently committed ones are taken, with a warning.
 
+A branch with nothing to analyze, such as one that holds only a `README.md`, is reported as
+`empty` and does not make `sync` fail; a graph it had is removed as for a branch that is no longer
+selected. On the main branch it is a failure.
+
 The protected branches are asked to the API of GitHub, GitHub Enterprise or GitLab over HTTPS, with
 the credential Git already has for that host, or `SHAREDGRAPH_READ_TOKEN` in a scheduled job. A
 GitHub fine-grained token needs read access to contents; a GitLab token needs `read_api` and

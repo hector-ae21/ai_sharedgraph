@@ -39,6 +39,20 @@ export async function prepareBuild(
 }
 
 /**
+ * The failure of an engine that found nothing to analyze in the sources: no file
+ * it reads, or none that gives a node. Its code is `engine.failed`.
+ */
+export class NothingToAnalyze extends SharedgraphError {
+  /**
+   * @param id - Engine id.
+   * @param detail - Output or message of the engine.
+   */
+  constructor(id: string, detail: string) {
+    super('engine.failed', engineFailed(id, detail).message);
+  }
+}
+
+/**
  * The error of an engine that could not build, with what it said.
  *
  * @param id - Engine id.

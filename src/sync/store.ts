@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { buildSettings, sendsOutside } from '../core/config.js';
+import { NothingToAnalyze } from '../engines/common.js';
 import { SharedgraphError } from '../core/errors.js';
 import { git } from '../core/exec.js';
 import { inParallel } from '../core/parallel.js';
@@ -44,6 +45,8 @@ const UNREACHABLE: Partial<Record<string, string>> = {
  * that fails does not stop the others. In a store with folders it does this for
  * every selected branch, building one commit once, and then removes the graphs of
  * branches that are gone or not selected, when the branches could be read in full.
+ * A branch other than the listed one with nothing to analyze is not a failure: it
+ * is `empty`, and a graph it had is removed under the same conditions.
  *
  * @param store - The store.
  * @param options - Which projects, how many at once, and what is allowed.
@@ -158,6 +161,7 @@ async function syncBranches(
       dates: (branches) => checkout.dates(branches),
     });
     const outcomes: SyncOutcome[] = [];
+    const empty = new Set<string>();
     const pending = new Map<string, { branch: string; graph: StoredGraph | undefined }[]>();
     for (const branch of plan.branches) {
       const head = heads.get(branch) as string;
@@ -178,6 +182,7 @@ async function syncBranches(
       let sends: { sends?: ModelInput } = {};
       let skipped: Skipped | undefined;
       let failure: string | undefined;
+      let nothing = false;
       try {
         const [first] = group as [(typeof group)[number]];
         const prepared = await prepare(checkout, first.branch, settings, options);
@@ -189,6 +194,7 @@ async function syncBranches(
         }
       } catch (error) {
         failure = describe(error);
+        nothing = error instanceof NothingToAnalyze;
       }
       for (const { branch, graph } of group) {
         const base = {
@@ -197,7 +203,10 @@ async function syncBranches(
           commit: head,
           ...(graph?.meta ? { previous: graph.meta.commit } : {}),
         };
-        if (failure) outcomes.push({ ...base, state: 'failed', error: failure });
+        if (nothing && branch !== entry.branch) {
+          empty.add(branch);
+          outcomes.push({ ...base, ...sends, state: 'empty' });
+        } else if (failure) outcomes.push({ ...base, state: 'failed', error: failure });
         else if (!built) outcomes.push({ ...base, ...(skipped as Skipped) });
         else {
           try {
@@ -217,7 +226,9 @@ async function syncBranches(
     }
     if (plan.complete && !options.keepRemoved) {
       const gone = published.filter(
-        ({ branch }) => branch !== entry.branch && !plan.branches.includes(branch as string),
+        ({ branch }) =>
+          branch !== entry.branch &&
+          (!plan.branches.includes(branch as string) || empty.has(branch as string)),
       );
       for (const graph of gone) {
         const branch = graph.branch as string;

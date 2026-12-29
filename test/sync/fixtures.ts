@@ -26,6 +26,10 @@ if (args[0] === 'extract') {
     .filter((entry) => !entry.isDirectory())
     .map((entry) => path.relative(args[1], path.join(entry.parentPath, entry.name)));
   if (files.includes('broken')) { console.error('cannot parse'); process.exit(1); }
+  if (files.every((file) => file === 'README.md')) {
+    console.error('[graphify extract] graph is empty \\u2014 extraction produced no nodes.');
+    process.exit(1);
+  }
   const out = path.join(args[args.indexOf('--out') + 1], 'graphify-out');
   fs.mkdirSync(out, { recursive: true });
   const nodes = files.sort().map((id) => ({ id, label: id }));

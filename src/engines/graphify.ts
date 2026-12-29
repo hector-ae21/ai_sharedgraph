@@ -14,7 +14,7 @@ import type {
   ModelPolicy,
   RunResult,
 } from '../types/index.js';
-import { engineFailed, prepareBuild } from './common.js';
+import { NothingToAnalyze, engineFailed, prepareBuild } from './common.js';
 
 const MINIMUM = [0, 9, 134] as const;
 const BUILD_TIMEOUT_MS = 30 * 60 * 1000;
@@ -35,6 +35,8 @@ const BACKEND: Readonly<Record<Exclude<ModelPolicy, 'none'>, string>> = {
   gemini: 'gemini',
   claude: 'claude',
 };
+const EMPTY = /^\[graphify extract\] graph is empty\b.*produced no nodes/m;
+const BROKEN = /extraction failed|chunks? failed/i;
 const PROXY = /^(?:http|https|all|no)_proxy$/i;
 const PACKAGE = 'graphifyy==0.9.134';
 
@@ -120,7 +122,11 @@ export function createGraphifyEngine(
       ['extract', source, ...mode, '--out', output, '--no-gitignore', ...excludes],
       request.model,
     );
-    if (result.code !== 0) throw engineFailed('graphify', result.stderr);
+    if (result.code !== 0) {
+      const empty = EMPTY.test(result.stderr) && !BROKEN.test(result.stderr);
+      if (empty) throw new NothingToAnalyze('graphify', result.stderr);
+      throw engineFailed('graphify', result.stderr);
+    }
     const folder = join(output, 'graphify-out');
     const graphFile = join(folder, 'graph.json');
     const counts = await count(graphFile);
@@ -224,5 +230,5 @@ async function count(graphFile: string): Promise<{ nodes: number; edges: number 
   } catch {
     throw engineFailed('graphify', 'graph.json is missing or is not JSON');
   }
-  throw engineFailed('graphify', 'graph.json has no nodes and links');
+  throw new NothingToAnalyze('graphify', 'graph.json has no nodes and links');
 }
