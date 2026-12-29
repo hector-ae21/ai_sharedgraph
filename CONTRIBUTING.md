@@ -30,7 +30,7 @@ inspector, which npm downloads the first time.
 
 The tests that need an engine run when `SHAREDGRAPH_TEST_GRAPHIFY` or
 `SHAREDGRAPH_TEST_CODEBASE_MEMORY` names its program. See
-[Adding an engine](docs/adding-an-engine.md).
+[Adding an engine](docs/en/project/contributing.md#add-an-engine).
 
 ## Code
 
@@ -42,7 +42,7 @@ The tests that need an engine run when `SHAREDGRAPH_TEST_GRAPHIFY` or
 
 ## The public contract
 
-[Compatibility](docs/compatibility.md) says what a version keeps. A test compares it with
+[Compatibility](docs/en/reference/compatibility.md) says what a version keeps. A test compares it with
 `test/contract/contract.json` and says what changed and which version step that is. When the
 change is intended, run `npm run contract:update`, review the diff of that file and describe the
 change in the changelog. Do not edit the file by hand.

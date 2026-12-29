@@ -1,0 +1,263 @@
+{
+  "slug": "sharedgraph",
+  "title": "Sharedgraph",
+  "summary": {
+    "en": "Share the knowledge graph of every project with your team and its AI agents, using only Git",
+    "es": "Comparte el grafo de conocimiento de cada proyecto con tu equipo y sus agentes de IA, solo con Git"
+  },
+  "package": "sharedgraph",
+  "brand": {
+    "mark": "brand/sharedgraph-mark.png"
+  },
+  "theme": {
+    "light": {
+      "accent": "#0b6650",
+      "accentSoft": "#def1eb",
+      "highlight": "#0a6773",
+      "warm": "#2dd4bf"
+    },
+    "dark": {
+      "accent": "#5fe0bd",
+      "accentSoft": "#11382f",
+      "highlight": "#6fd8e8",
+      "warm": "#2dd4bf"
+    },
+    "gradient": [
+      "#0f6b45",
+      "#0f8a78",
+      "#14a3a8"
+    ]
+  },
+  "nav": [
+    {
+      "label": {
+        "en": "Home",
+        "es": "Inicio"
+      },
+      "icon": "house",
+      "page": "index",
+      "items": []
+    },
+    {
+      "label": {
+        "en": "Get started",
+        "es": "Primeros pasos"
+      },
+      "icon": "rocket",
+      "items": [
+        "getting-started/installation",
+        "getting-started/quick-start",
+        "getting-started/share-with-your-team"
+      ]
+    },
+    {
+      "label": {
+        "en": "Guides",
+        "es": "Guías"
+      },
+      "icon": "compass",
+      "items": [
+        "guides/keep-graphs-up-to-date",
+        "guides/groups-and-impact",
+        "guides/static-site",
+        "guides/coding-agents",
+        "guides/claude-code",
+        "guides/vs-code",
+        "guides/choose-an-engine",
+        "guides/privacy-and-models",
+        "guides/secrets",
+        "guides/signatures",
+        "guides/store-repository",
+        "guides/protected-branches",
+        "guides/move-to-one-branch",
+        "guides/which-graph-is-used",
+        "guides/update-from-0x",
+        "guides/remove-a-project",
+        "guides/troubleshooting"
+      ]
+    },
+    {
+      "label": {
+        "en": "Concepts",
+        "es": "Conceptos"
+      },
+      "icon": "lightbulb",
+      "items": [
+        "concepts/how-it-works",
+        "concepts/security"
+      ]
+    },
+    {
+      "label": {
+        "en": "Reference",
+        "es": "Referencia"
+      },
+      "icon": "book-open",
+      "items": [
+        "reference/commands",
+        "reference/configuration",
+        "reference/graph-format",
+        "reference/mcp-tools",
+        "reference/exit-codes",
+        "reference/compatibility"
+      ]
+    },
+    {
+      "label": {
+        "en": "Architecture",
+        "es": "Arquitectura"
+      },
+      "icon": "network",
+      "page": "architecture/index",
+      "items": [
+        {
+          "label": {
+            "en": "Requirements",
+            "es": "Requisitos"
+          },
+          "page": "architecture/requirements/index",
+          "items": [
+            {
+              "label": {
+                "en": "Vision and context",
+                "es": "Visión y contexto"
+              },
+              "items": [
+                "architecture/requirements/vision",
+                "architecture/requirements/stakeholders",
+                "architecture/requirements/glossary",
+                "architecture/requirements/operator-context",
+                "architecture/requirements/system-context"
+              ]
+            },
+            "architecture/requirements/actors-and-use-cases",
+            {
+              "label": {
+                "en": "Use-case specifications",
+                "es": "Especificaciones de casos de uso"
+              },
+              "page": "architecture/requirements/use-cases/index",
+              "items": [
+                "architecture/requirements/use-cases/install-agents",
+                "architecture/requirements/use-cases/create-store",
+                "architecture/requirements/use-cases/list-projects",
+                "architecture/requirements/use-cases/build-graph",
+                "architecture/requirements/use-cases/publish-graph",
+                "architecture/requirements/use-cases/sync-store",
+                "architecture/requirements/use-cases/pull-graph",
+                "architecture/requirements/use-cases/query-code",
+                "architecture/requirements/use-cases/analyze-impact",
+                "architecture/requirements/use-cases/verify-store",
+                "architecture/requirements/use-cases/start-session",
+                "architecture/requirements/use-cases/serve-tools"
+              ]
+            },
+            "architecture/requirements/supplementary-specification"
+          ]
+        },
+        {
+          "label": {
+            "en": "Software structure",
+            "es": "Estructura del software"
+          },
+          "items": [
+            "architecture/software/container-view",
+            "architecture/software/runtime-components",
+            "architecture/software/domain-model",
+            "architecture/software/deployment-view",
+            "architecture/software/use-case-realizations"
+          ]
+        },
+        {
+          "label": {
+            "en": "Behavior",
+            "es": "Comportamiento"
+          },
+          "items": [
+            "architecture/behavior/building-a-graph",
+            "architecture/behavior/publishing-and-fetching",
+            "architecture/behavior/the-copy-that-answers",
+            "architecture/behavior/answering-a-question",
+            "architecture/behavior/the-secret-scan",
+            "architecture/behavior/signature-checks",
+            "architecture/behavior/links-between-projects",
+            "architecture/behavior/sessions-and-mcp",
+            "architecture/behavior/installing-into-agents"
+          ]
+        },
+        {
+          "label": {
+            "en": "Trust and delivery",
+            "es": "Confianza y entrega"
+          },
+          "items": [
+            "architecture/trust/trust-and-data-flow",
+            "architecture/delivery/running-in-ci",
+            "architecture/delivery/release-pipeline"
+          ]
+        },
+        {
+          "label": {
+            "en": "Decisions and verification",
+            "es": "Decisiones y verificación"
+          },
+          "items": [
+            {
+              "label": {
+                "en": "Decision records",
+                "es": "Registro de decisiones"
+              },
+              "page": "architecture/decisions/index",
+              "items": [
+                "architecture/decisions/adr-001-nothing-written-in-a-project",
+                "architecture/decisions/adr-002-build-from-an-export-of-a-commit",
+                "architecture/decisions/adr-003-a-git-repository-is-the-store",
+                "architecture/decisions/adr-004-one-commit-without-history-per-graph",
+                "architecture/decisions/adr-005-always-a-full-build",
+                "architecture/decisions/adr-006-join-the-graph-with-the-text",
+                "architecture/decisions/adr-007-no-model-without-agreement",
+                "architecture/decisions/adr-008-scan-before-publishing",
+                "architecture/decisions/adr-009-sign-the-metadata-with-ssh",
+                "architecture/decisions/adr-010-trust-is-chosen-by-the-reader",
+                "architecture/decisions/adr-011-projects-and-stores-are-untrusted",
+                "architecture/decisions/adr-012-refresh-in-the-background",
+                "architecture/decisions/adr-013-a-contract-for-engines",
+                "architecture/decisions/adr-014-change-agent-files-reversibly",
+                "architecture/decisions/adr-015-only-proven-links-are-followed",
+                "architecture/decisions/adr-016-a-recorded-public-contract",
+                "architecture/decisions/adr-017-every-graph-in-one-branch"
+              ]
+            },
+            "architecture/verification/traceability-matrix",
+            "architecture/verification/risks-and-limits"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "Measurements",
+        "es": "Mediciones"
+      },
+      "icon": "chart-column",
+      "page": "measurements/index",
+      "items": [
+        "measurements/method"
+      ]
+    },
+    {
+      "label": {
+        "en": "Project",
+        "es": "Proyecto"
+      },
+      "icon": "flag",
+      "items": [
+        "project/changelog",
+        "project/contributing"
+      ]
+    }
+  ],
+  "redirects": {
+    "project/roadmap": "project/changelog"
+  }
+}

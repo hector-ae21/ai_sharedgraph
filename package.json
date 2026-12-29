@@ -48,6 +48,8 @@
     "access": "public"
   },
   "scripts": {
+    "examples:check": "node scripts/validate-examples.mjs",
+    "diagrams": "node scripts/render-diagrams.mjs",
     "clean": "node scripts/clean.mjs",
     "clean:build": "node scripts/clean.mjs build",
     "clean:test": "node scripts/clean.mjs test",
@@ -65,7 +67,7 @@
     "test:source-policy": "node scripts/verify-source-policy.mjs",
     "build:executable": "npm run build && node scripts/build-executable.mjs",
     "test:executable": "node scripts/verify-executable.mjs",
-    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run test:unit && npm run test:package && npm run test:inspector",
+    "verify": "npm run format:check && npm run lint && npm run test:source-policy && npm run verify:workflows && npm run typecheck && npm run examples:check && npm run test:unit && npm run test:package && npm run test:inspector",
     "verify:workflows": "node scripts/verify-workflows.mjs",
     "prepublishOnly": "npm run build"
   },

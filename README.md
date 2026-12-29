@@ -191,7 +191,7 @@ others, when the server allows partial clone.
 
 A store created by 1.0 keeps a branch `graph/<project>` for each graph and works as before.
 `sharedgraph migrate <store-url>` moves it to one branch without building or signing anything
-again. See [Migrating](docs/migrating.md). Versions 1.0.x cannot read a store with `layout: folders`.
+again. See [Move a store to one branch](docs/en/guides/move-to-one-branch.md). Versions 1.0.x cannot read a store with `layout: folders`.
 
 ### Scheduled job
 
@@ -331,7 +331,7 @@ output of `mcp` is the protocol, so `--json` changes nothing there. Commands tha
 
 A failure prints its code and what to do on standard error. With `--json` it is also written to
 standard output as `{ "error": { "code", "message", "hint" } }`. Commands, options, exit codes,
-error codes, `--json` answers and file formats are [stable within a major version](docs/compatibility.md);
+error codes, `--json` answers and file formats are [stable within a major version](docs/en/reference/compatibility.md);
 the text output is not.
 
 ## Configuration
@@ -433,7 +433,7 @@ With `codebase-memory-mcp`:
   and `vendor`, also when they are committed. A `.cbmignore` of the project is honored.
 - A function that is passed as a value, and not called, is not recorded.
 
-To add an engine, see [Adding an engine](docs/adding-an-engine.md).
+To add an engine, see [Adding an engine](docs/en/project/contributing.md#add-an-engine).
 
 ## Models
 
@@ -662,9 +662,11 @@ Method, raw runs, every table and the limits are in [benchmark](benchmark/README
 
 ## Documentation
 
-- [Compatibility](docs/compatibility.md)
-- [Migrating](docs/migrating.md)
-- [Adding an engine](docs/adding-an-engine.md)
+- [Documentation](https://docs.harrechea.dev/sharedgraph/)
+- [Compatibility](docs/en/reference/compatibility.md)
+- [Move a store to one branch](docs/en/guides/move-to-one-branch.md)
+- [Update from 0.x](docs/en/guides/update-from-0x.md)
+- [Add an engine](docs/en/project/contributing.md#add-an-engine)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](.github/SECURITY.md)
