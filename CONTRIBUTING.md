@@ -73,6 +73,28 @@ The package on npmjs.com needs a trusted publisher for GitHub Actions with these
 | Workflow filename | `release.yml` |
 | Environment name | `npm` |
 
+The same run does the rest of the release:
+
+- One single executable for each platform, with the Node.js version written in
+  `scripts/executable-node-version` (`scripts/executable-node-version-linux` for the Linux ones),
+  and a Python wheel that holds it. They are tried on a runner of their platform, and nothing is
+  published when one of them fails. The executables are attached to the GitHub release.
+- The container image, pushed to GitHub Container Registry and to Docker Hub, which needs the
+  repository secret `DOCKERHUB_TOKEN`.
+- `server.json`, published to the MCP registry with the identity of the run. Its version must be
+  that of `package.json`.
+- The wheels, published to PyPI when the repository variable `PYPI_READY` is `true`. PyPI needs a
+  trusted publisher first: project `sharedgraph`, owner `hector-ae21`, repository
+  `ai_sharedgraph`, workflow `release.yml`, environment `pypi`.
+- The Chocolatey package, which is packed and installed on every release, and pushed when the
+  repository variable `CHOCOLATEY_READY` is `true`, with the secret `CHOCOLATEY_API_KEY`.
+
+To try the executable of your own system, use that version of Node.js, from nodejs.org, and run
+`npm run build:executable` and `npm run test:executable`. On Linux,
+`node scripts/verify-linux.mjs` also tries it in containers of other distributions. To try the
+image, run `npm run build`, `docker build -t sharedgraph .` and
+`node scripts/verify-image.mjs sharedgraph`.
+
 ## Security
 
 See [SECURITY.md](.github/SECURITY.md). Please do not open a public issue for a

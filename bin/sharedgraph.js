@@ -2,24 +2,15 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ignoreClosedPipes } from './closed-pipe.js';
+import { refuse, refuseUnexpected } from './refusal.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The major version `engines` declares. npm only warns when it is not met. */
 const MINIMUM_NODE_MAJOR = 24;
 
-/**
- * End a run that cannot do its work. A hook stays silent and succeeds, so that
- * it never disturbs the agent that runs it.
- */
-function refuse(message, exitCode) {
-  const args = process.argv.slice(2);
-  let command = 0;
-  while (args[command] === '-C') command += 2;
-  if (args[command] === 'hook') return;
-  console.error(message);
-  process.exitCode = exitCode;
-}
+ignoreClosedPipes();
 
 /** The newest modification time below a directory. */
 function newestMtime(dir) {
@@ -64,10 +55,5 @@ if (Number(process.versions.node.split('.')[0]) < MINIMUM_NODE_MAJOR) {
     .then((code) => {
       process.exitCode = code;
     })
-    .catch((error) => {
-      refuse(
-        `${error instanceof Error ? error.message : String(error)}\nThis is an unexpected error.`,
-        1,
-      );
-    });
+    .catch(refuseUnexpected);
 }

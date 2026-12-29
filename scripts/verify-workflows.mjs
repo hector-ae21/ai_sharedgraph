@@ -10,6 +10,9 @@ const workflowNames = (await readdir(workflowDirectory))
   .filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
   .sort();
 const violations = [];
+/** The jobs of the release that may ask for an OIDC token, one for each place it publishes to. */
+const npmJob = 'publish';
+const oidcJobs = [npmJob, 'registry', 'pypi'];
 
 for (const workflowName of workflowNames) {
   const path = resolve(workflowDirectory, workflowName);
@@ -104,25 +107,58 @@ function verifyRunScript(script, shell, label, violations) {
 
 function verifyReleaseWorkflow(workflow, label, violations) {
   const jobs = Object.entries(workflow.jobs).filter(([, job]) => isObject(job));
-  const publishers = jobs.filter(([, job]) => job.permissions?.['id-token'] === 'write');
-  if (publishers.length !== 1) {
-    violations.push(`${label}: exactly one job must have id-token: write`);
+  if (workflow.jobs[npmJob]?.permissions?.['id-token'] !== 'write') {
+    violations.push(`${label}: the job ${npmJob} must have id-token: write`);
   }
 
   for (const [jobName, job] of jobs) {
-    const commands = npmCommands(job);
-    const publishes = job.permissions?.['id-token'] === 'write';
-    const writes = publishes || job.permissions?.contents === 'write';
-    for (const { line, command } of commands) {
+    const jobLabel = `${label}:${jobName}`;
+    const token = job.permissions?.['id-token'] === 'write';
+    if (token) verifyTokenJob(jobName, job, jobLabel, violations);
+    const scope = token
+      ? 'id-token'
+      : ['contents', 'packages'].find((name) => job.permissions?.[name] === 'write');
+    for (const { line, command } of npmCommands(job)) {
       const installs = ['ci', 'install', 'i', 'add', 'run', 'run-script'].includes(command);
-      if (publishes && installs && !isPinnedNpmUpgrade(line)) {
-        violations.push(`${label}:${jobName}: a job with id-token: write must not run: ${line}`);
-      } else if (writes && !publishes && installs) {
-        violations.push(`${label}:${jobName}: a job with contents: write must not run: ${line}`);
+      if (scope && installs && !(jobName === npmJob && isPinnedNpmUpgrade(line))) {
+        violations.push(`${jobLabel}: a job with ${scope}: write must not run: ${line}`);
       }
-      if (publishes && command === 'publish' && !/\s--ignore-scripts(?=\s|$)/.test(line)) {
-        violations.push(`${label}:${jobName}: npm publish must use --ignore-scripts`);
+      if (command !== 'publish') continue;
+      if (jobName !== npmJob) {
+        violations.push(`${jobLabel}: only the job ${npmJob} may run npm publish`);
+      } else if (!/\s--ignore-scripts(?=\s|$)/.test(line)) {
+        violations.push(`${jobLabel}: npm publish must use --ignore-scripts`);
       }
+    }
+  }
+}
+
+/**
+ * What a job that can prove the identity of this repository may do: publish to
+ * one place, without other write permissions except those of the npm job. The
+ * registry job checks what it downloads, and the PyPI job runs no script at all.
+ */
+function verifyTokenJob(jobName, job, label, violations) {
+  if (!oidcJobs.includes(jobName)) {
+    violations.push(`${label}: only ${oidcJobs.join(', ')} may have id-token: write`);
+  }
+  const written = Object.entries(job.permissions)
+    .filter(([name, access]) => access === 'write' && name !== 'id-token')
+    .map(([name]) => name);
+  if (jobName !== npmJob && written.length > 0) {
+    violations.push(`${label}: must not also write ${written.join(', ')}`);
+  }
+  const scripts = (Array.isArray(job.steps) ? job.steps : [])
+    .map((step) => step?.run)
+    .filter((run) => typeof run === 'string');
+  if (jobName === 'registry' && !scripts.some((run) => /\bsha256sum --check\b/.test(run))) {
+    violations.push(`${label}: must check the checksum of what it downloads`);
+  }
+  if (jobName === 'pypi') {
+    if (scripts.length > 0) violations.push(`${label}: must run no script`);
+    const environment = job.environment?.name ?? job.environment;
+    if (environment !== 'pypi') {
+      violations.push(`${label}: must use the environment pypi`);
     }
   }
 }

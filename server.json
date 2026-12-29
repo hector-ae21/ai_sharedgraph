@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.hector-ae21/sharedgraph",
+  "title": "Sharedgraph",
+  "description": "Build code graphs once, share them through Git and query them from your coding agent",
+  "repository": {
+    "url": "https://github.com/hector-ae21/ai_sharedgraph",
+    "source": "github"
+  },
+  "version": "1.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "sharedgraph",
+      "version": "1.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

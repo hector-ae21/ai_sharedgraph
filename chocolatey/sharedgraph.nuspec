@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>sharedgraph</id>
+    <version>{{version}}</version>
+    <title>Sharedgraph</title>
+    <authors>Hector Arrechea</authors>
+    <projectUrl>https://github.com/hector-ae21/ai_sharedgraph#readme</projectUrl>
+    <projectSourceUrl>https://github.com/hector-ae21/ai_sharedgraph</projectSourceUrl>
+    <packageSourceUrl>https://github.com/hector-ae21/ai_sharedgraph/tree/v{{version}}/chocolatey</packageSourceUrl>
+    <licenseUrl>https://github.com/hector-ae21/ai_sharedgraph/blob/v{{version}}/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <docsUrl>https://github.com/hector-ae21/ai_sharedgraph/blob/v{{version}}/README.md</docsUrl>
+    <bugTrackerUrl>https://github.com/hector-ae21/ai_sharedgraph/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/hector-ae21/ai_sharedgraph/releases/tag/v{{version}}</releaseNotes>
+    <copyright>Copyright Hector Arrechea</copyright>
+    <tags>sharedgraph code-graph call-graph coding-agent mcp git cli</tags>
+    <summary>{{summary}}</summary>
+    <description>
+Sharedgraph builds the code graph of a project once, shares it through an ordinary Git repository, and answers who calls a function, what it calls and how one function reaches another, from a terminal or from a coding agent.
+
+The package downloads the executable of the matching release from GitHub and checks it against its SHA-256. It needs Git 2.38 or newer. Building graphs also needs an engine, such as graphify, which this package does not install.
+    </description>
+    <dependencies>
+      <dependency id="git" version="2.38.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

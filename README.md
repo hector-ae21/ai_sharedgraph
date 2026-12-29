@@ -15,7 +15,8 @@ coding agent, without building them again.
 
 ## Requirements
 
-- Node.js 24 or newer
+- Node.js 24 or newer, for the npm package; the [other ways to run it](#without-nodejs) bring
+  their own
 - Git 2.38 or newer
 - An [engine](#engines), only on the computers that build graphs:
   [graphify](https://pypi.org/project/graphifyy/) by default
@@ -34,6 +35,40 @@ yourself, type this in Claude Code:
 ```text
 /plugin install sharedgraph --marketplace hector-ae21/ai_sharedgraph
 ```
+
+### Without Node.js
+
+Each [release](https://github.com/hector-ae21/ai_sharedgraph/releases) has one archive for every
+system (`linux`, `macos`, `windows`) and processor (`x64`, `arm64`), and a `SHA256SUMS` file to
+check it against. Unpack it, put `sharedgraph` in a folder of your `PATH` and run
+`sharedgraph setup`. The Windows and macOS executables are not signed with a paid certificate, so
+the system may show a warning. The Linux ones need glibc: on Alpine, use the image. The
+executables ignore `NODE_OPTIONS`.
+
+The executable still needs Git, and an engine to build graphs. The hook of the Claude Code plugin
+is a script that runs with `node`, so without Node.js on `PATH` Claude Code is not told about the
+graph when a session starts.
+
+The container image is for querying graphs, from a terminal or over MCP:
+
+```bash
+docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph \
+  ghcr.io/hector-ae21/sharedgraph pull
+docker run --rm -v "$PWD:/work:ro" -v sharedgraph:/home/node/.sharedgraph \
+  ghcr.io/hector-ae21/sharedgraph callers parseConfig
+```
+
+For an MCP client, the command is `docker run -i --rm`, with the same volumes, and the argument
+`mcp`. The same image is on Docker Hub as `hectorarrechea/sharedgraph`.
+
+- It holds Git and `ssh-keygen`, which checks signed graphs, but no engine: it does not build,
+  and so neither publishes a build nor runs `sync`.
+- It has no SSH client, so it reaches stores over HTTPS. For a private one, give Git a
+  credential helper through its `GIT_CONFIG_COUNT` variables.
+- `setup`, `uninstall`, `hook` and `measure` work on the coding agents of a computer, which the
+  container does not have.
+- It runs as user 1000 and keeps its copies of the graphs in `/home/node/.sharedgraph`; mount a
+  volume there to keep them. Git in the image trusts every mounted folder, whoever owns it.
 
 Create an empty repository named `graphs` next to your projects, then:
 

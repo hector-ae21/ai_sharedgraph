@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { SharedgraphError } from '../core/errors.js';
 import { findExecutable } from '../core/executable.js';
 import { PRIVATE_FOLDER, home } from '../core/paths.js';
 import { keepPrivate } from '../core/private.js';
+import { selfCommand } from '../core/self.js';
 import { clean } from '../core/text.js';
 import type { AgentTarget, McpAgent, McpRecord } from '../types/index.js';
 import { addMember, parseJsonc, removeMember } from './jsonc.js';
@@ -69,15 +69,15 @@ interface Change {
 }
 
 /**
- * The entry that starts this installation of Sharedgraph, with the absolute paths
- * of Node.js and of the command, so that it does not depend on `PATH`.
+ * The entry that starts this installation of Sharedgraph, as
+ * {@link selfCommand} gives it, so that it does not depend on `PATH`.
  *
  * @param agent - The agent.
  * @returns The entry.
  */
 export function serverEntry(agent: McpAgent): Record<string, unknown> {
-  const script = fileURLToPath(new URL('../../bin/sharedgraph.js', import.meta.url));
-  return agent.entry(process.execPath, [script, 'mcp']);
+  const { command, prefix } = selfCommand();
+  return agent.entry(command, [...prefix, 'mcp']);
 }
 
 /**
