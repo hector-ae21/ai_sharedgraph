@@ -61,6 +61,8 @@ test('the edition for plugin directories holds the skill and no program', () => 
     assert.doesNotMatch(text, /^#!/, file);
     assert.doesNotMatch(text, /\$[A-Z_]*(KEY|TOKEN)|npm i|npm install|npx|curl/, file);
   }
+  // The directory reads these as a credential and as a place to send it.
+  assert.doesNotMatch(read(`${root}/skills/sharedgraph/SKILL.md`), /\bpass\b|https?:/);
   const plugin = json(`${root}/.claude-plugin/plugin.json`);
   assert.deepEqual(Object.keys(plugin), [
     'name',
