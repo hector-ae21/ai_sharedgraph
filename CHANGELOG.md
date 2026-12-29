@@ -7,6 +7,13 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+### Changed
+
+- A branch with nothing to analyze, other than the main one, no longer makes `sync` fail. It has the
+  state `empty`, also in `--json`, and a graph it had from an earlier commit is removed.
+
 ## [1.1.0] - 2026-12-29
 
 A store can keep every graph in one branch, and a graph for each protected branch of a project.

@@ -11,10 +11,12 @@ export interface SyncOutcome {
   /**
    * What happened. `current` had nothing to build, `available` is what a dry run
    * would publish, `newer` was left because the store moved meanwhile, `removed`
-   * is the graph of a branch that is gone or not selected any more and `removable`
-   * one a dry run would remove.
+   * is the graph of a branch that is gone, not selected any more or `empty`, and
+   * `removable` one a dry run would remove. `empty` is a branch, other than the
+   * listed one, with nothing to analyze.
    */
-  state: 'published' | 'current' | 'available' | 'newer' | 'failed' | 'removed' | 'removable';
+  state:
+    'published' | 'current' | 'available' | 'newer' | 'empty' | 'failed' | 'removed' | 'removable';
   /** Commit of the branch, when it could be read. */
   commit?: string;
   /** Commit of the graph the store had before. */

@@ -11,6 +11,7 @@ const WORDS = {
   published: 'published',
   current: 'current',
   available: 'would publish',
+  empty: 'empty',
   newer: 'left newer',
   failed: 'failed',
   removed: 'removed',
@@ -103,10 +104,12 @@ export const sync: Command = {
     const newer = count('newer') ? `, ${count('newer')} left newer` : '';
     const removed = count(dryRun ? 'removable' : 'removed');
     const gone = removed ? `, ${removed} ${dryRun ? 'to remove' : 'removed'}` : '';
+    const nothing = count('empty') ? `, ${count('empty')} empty` : '';
     const total = new Set(projects.map(({ project }) => project)).size;
-    const graphs = projects.length > total ? `, ${plural(projects.length, 'graph')}` : '';
+    const each = new Set(projects.map(({ project, branch }) => `${project} ${branch}`)).size;
+    const graphs = each > total ? `, ${plural(each, 'graph')}` : '';
     lines.push(
-      `${plural(total, 'project')}${graphs}: ${done}${gone}, ${count('current')} up to date${newer}, ${count('failed')} failed`,
+      `${plural(total, 'project')}${graphs}: ${done}${gone}, ${count('current')} up to date${newer}${nothing}, ${count('failed')} failed`,
     );
     return {
       data: { dryRun, store: store.url, projects },
