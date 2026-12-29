@@ -1,7 +1,19 @@
 ---
 title: Changelog
-description: Changes of each version of Sharedgraph, from 0.1.0 to 1.3.0.
+description: Changes of each version of Sharedgraph, from 0.1.0 to 1.3.1.
 ---
+
+<a id="131-2026-12-29"></a>
+## 1.3.1 - 2026-12-29
+
+### Added
+
+- Sharedgraph can be installed with [Chocolatey](https://community.chocolatey.org/packages/sharedgraph).
+
+### Changed
+
+- The documentation moved to <https://docs.harrechea.dev/sharedgraph/>, in English and Spanish. The links of the package
+  point there.
 
 <a id="130-2026-12-29"></a>
 ## 1.3.0 - 2026-12-29

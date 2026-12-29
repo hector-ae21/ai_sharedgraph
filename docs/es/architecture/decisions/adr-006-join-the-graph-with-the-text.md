@@ -6,7 +6,7 @@ nav: "ADR-006: Join the graph with the text of the checkout"
 
 | Atributo | Valor |
 | --- | --- |
-| Estado | En vigor en `1.3.0` |
+| Estado | En vigor en `1.3.1` |
 | Primera versión que lo muestra | `0.1.0`, publicada el 2026-12-27 ([changelog](https://github.com/hector-ae21/ai_sharedgraph/blob/v1.x/CHANGELOG.md)) |
 
 <a id="context"></a>

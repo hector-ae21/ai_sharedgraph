@@ -5,7 +5,7 @@ description: Un almacén guarda todos sus grafos en una rama sin historial, con 
 
 | Atributo | Valor |
 | --- | --- |
-| Estado | En vigor en `1.3.0` |
+| Estado | En vigor en `1.3.1` |
 | Primera versión que lo muestra | `1.1.0` ([changelog](https://github.com/hector-ae21/ai_sharedgraph/blob/v1.x/CHANGELOG.md)) |
 | Sustituye | [ADR-004](adr-004-one-commit-without-history-per-graph.md), en los almacenes con `layout: folders` |
 

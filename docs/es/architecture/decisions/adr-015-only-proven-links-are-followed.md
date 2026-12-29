@@ -6,7 +6,7 @@ nav: "ADR-015: Only proven links between projects are followed"
 
 | Atributo | Valor |
 | --- | --- |
-| Estado | En vigor en `1.3.0` |
+| Estado | En vigor en `1.3.1` |
 | Primera versión que lo muestra | `0.5.0`, publicada el 2026-12-28 ([changelog](https://github.com/hector-ae21/ai_sharedgraph/blob/v1.x/CHANGELOG.md)) |
 
 <a id="context"></a>

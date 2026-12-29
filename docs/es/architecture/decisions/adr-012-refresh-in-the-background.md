@@ -6,7 +6,7 @@ nav: "ADR-012: Refresh in the background and never stop a session"
 
 | Atributo | Valor |
 | --- | --- |
-| Estado | En vigor en `1.3.0` |
+| Estado | En vigor en `1.3.1` |
 | Primera versión que lo muestra | `0.1.0`, publicada el 2026-12-27 ([changelog](https://github.com/hector-ae21/ai_sharedgraph/blob/v1.x/CHANGELOG.md)); las esperas tras un fallo desde `0.2.0` |
 
 <a id="context"></a>
