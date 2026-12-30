@@ -6,7 +6,7 @@ description: Mira en Visual Studio Code quién llama a una función y a qué afe
 La extensión [`sharedgraph-vscode`](https://github.com/hector-ae21/sharedgraph-vscode) muestra quién
 llama a una función y a qué afecta un cambio sin salir del editor. Ejecuta el comando
 `sharedgraph` de tu equipo. Un **grafo** es un mapa de quién llama a quién en tu repositorio: el
-comando lo crea una vez y la extensión lo lee. Esta página corresponde a la versión 1.1.0 de la
+comando lo crea una vez y la extensión lo lee. Esta página corresponde a la versión 1.2.0 de la
 extensión.
 
 ![Clic derecho sobre una función, elegir Sharedgraph: Quién llama a esta función y abrir un resultado](../../_assets/screenshots/vs-code-who-calls.gif)
@@ -47,7 +47,7 @@ ejecuta `Extensions: Install from VSIX...` en la paleta de comandos, o este coma
 del fichero que hayas descargado:
 
 ```console
-code --install-extension sharedgraph-vscode-1.1.0.vsix
+code --install-extension sharedgraph-vscode-1.2.0.vsix
 ```
 
 <a id="start-in-five-steps"></a>
@@ -77,7 +77,8 @@ Un botón que necesita un terminal escribe en él el comando y no lo ejecuta: t�
     La segunda línea muestra la versión. Si VS Code estaba abierto, reinícialo para que vea el
     nuevo `PATH`.
 
-3. **Abre tu repositorio** en VS Code. Necesita al menos un commit y un remoto `origin`.
+3. **Abre tu repositorio** en VS Code, o una carpeta que contenga varios y después un fichero
+   del que quieras consultar. Necesita al menos un commit y un remoto `origin`.
 
 4. **Consigue su grafo.** Si tu equipo de trabajo ya comparte uno:
 
@@ -170,7 +171,8 @@ de tu tema y no carga nada.
 
 Lo dice la barra de estado. **Sharedgraph: Mostrar el estado del grafo**, o un clic en el elemento,
 muestra el detalle y los botones que correspondan. **Sharedgraph: Actualizar el estado del grafo**
-vuelve a leerlo.
+vuelve a leerlo. Cuando el repositorio no es la propia carpeta abierta, el elemento termina con su
+nombre, como `Sharedgraph: al día (octoform)`.
 
 <a id="how-to-read-the-results"></a>
 ## Cómo leer los resultados
@@ -193,7 +195,7 @@ Tras nuevos commits, ejecuta `sharedgraph pull` para descargar un grafo publicad
 [Mantén los grafos al día](keep-graphs-up-to-date.md).
 
 La barra de estado vuelve a leer el estado cuando cambian la rama o el commit de `HEAD` (mediante
-la extensión Git integrada), cuando pasas a un fichero de otra carpeta del espacio de trabajo,
+la extensión Git integrada), cuando pasas a un fichero de otro repositorio,
 cuando termina un comando en un terminal que abrió la extensión y cuando lo pides. Mientras falta
 algo, también lo lee al volver a la ventana. No se consulta periódicamente. Cuando el grafo está
 por detrás de `HEAD`, un aviso lo dice una vez por cada commit.
@@ -229,7 +231,7 @@ Las llamadas desde tests no se cuentan, como en **Quién llama a esta función**
 | Qué ves | Solución |
 | --- | --- |
 | `Sharedgraph: configurar`, o que no se ha encontrado el comando | Instala el comando (paso 2) y reinicia VS Code, o fija `sharedgraph.path` |
-| `Sharedgraph: configurar` con el comando instalado | Abre una carpeta que sea un repositorio Git con un commit y un remoto `origin` |
+| `Sharedgraph: configurar` con el comando instalado | Abre un fichero del repositorio que quieras consultar. Necesita un commit y un remoto `origin` |
 | `Sharedgraph: comando antiguo` | Ejecuta `npm install --global sharedgraph`, o actualízalo como lo instalaste |
 | `Sharedgraph: sin grafo` | `sharedgraph pull`, o `sharedgraph build` |
 | `sharedgraph build` dice que no encuentra el motor | Instala graphify (paso 4), o fija `engines.graphify` en [`config.yml`](../reference/configuration.md#config-yml) |
@@ -250,8 +252,8 @@ Las llamadas desde tests no se cuentan, como en **Quién llama a esta función**
   tiene número de llamadas en TypeScript. Usa **Quién llama a esta función** o **Mostrar la cadena
   de llamadas** sobre su nombre.
 - Los resultados solo abren ficheros dentro de las carpetas del espacio de trabajo.
-- En un espacio de trabajo con varias carpetas, se consulta la carpeta del fichero activo, tanto
-  para la barra de estado como para el camino.
+- Se consulta el repositorio Git que contiene el fichero activo, buscado hasta la carpeta del
+  espacio de trabajo. Sin fichero activo, el último. Los terminales se abren en él.
 - La extensión está desactivada en espacios de trabajo no confiables y virtuales.
 
 <a id="languages"></a>
